@@ -626,6 +626,24 @@ let SYNC = { state: "ok", msg: "Saved" };
 function setSync(state, msg) { SYNC = { state, msg }; const el = $("#syncState"); if (!el) return; el.dataset.state = state; el.textContent = msg; }
 async function pageAll(q) { const out = []; for (let from = 0; ; from += 1000) { const { data, error } = await q().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
 function pilotLeft() { try { const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); return d && Array.isArray(d.apps) ? d.apps.length : 0; } catch (e) { return 0; } }
+function newPasswordScreen() {
+  document.querySelector(".layout").innerHTML = `<main style="display:flex;justify-content:center;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
+  <h1 style="margin-top:0">Choose your password</h1><p>You signed in with a temporary password from the System Administrator. Choose your own password to continue.</p>
+  <div class="field"><label class="req">New password</label><input id="np1" type="password" autocomplete="new-password"><span class="small muted">At least 10 characters.</span></div>
+  <div class="field"><label class="req">Type it again</label><input id="np2" type="password" autocomplete="new-password"></div>
+  <div class="row"><button class="btn primary" id="npGo">Save password</button><a href="#" id="npOut" class="small">Sign out</a><span class="small" id="npMsg"></span></div></div></main>`;
+  $("#roleSel").hidden = true; $("#who").innerHTML = "";
+  $("#npOut").onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
+  $("#npGo").onclick = async () => {
+    const a = $("#np1").value, b = $("#np2").value, m = $("#npMsg");
+    if (a.length < 10) { m.textContent = "At least 10 characters"; m.className = "small bad"; return; }
+    if (a !== b) { m.textContent = "The two passwords are different"; m.className = "small bad"; return; }
+    $("#npGo").disabled = true;
+    const { error } = await sb.auth.updateUser({ password: a, data: { must_change_password: false } });
+    if (error) { m.textContent = /same|different from the old/i.test(error.message) ? "Choose a password different from the temporary one" : error.message; m.className = "small bad"; $("#npGo").disabled = false; return; }
+    location.reload();
+  };
+}
 function authScreen(mode, note) {
   document.querySelector(".layout").innerHTML = `<main style="display:flex;justify-content:center;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
   <h1 style="margin-top:0">${mode === "signup" ? "Create an account" : mode === "reset" ? "Reset password" : mode === "wait" ? "Waiting for access" : "Sign in"}</h1>
@@ -665,6 +683,7 @@ async function cloudBoot(cfg) {
   if (!session) return authScreen("signin");
   const { data: prof, error: pe } = await sb.from("profiles").select("*").eq("user_id", session.user.id).maybeSingle();
   PROFILE = prof || { email: session.user.email };
+  if (session.user.user_metadata && session.user.user_metadata.must_change_password) return newPasswordScreen();
   if (pe || !prof || !prof.active || !prof.role) return authScreen("wait");
   role = prof.role; Object.values(ROLES).forEach((r) => (r.user = prof.full_name || prof.email));
   if (prof.district_scope) { ROLES.FO.scope = prof.district_scope; ROLES.GO.scope = prof.district_scope; }
@@ -754,15 +773,45 @@ function viewUsers() {
   if (!USERS) { sb.from("profiles").select("*").order("created_at").then(({ data, error }) => { USERS = error ? [] : data; render(); }); return `<h1>Users</h1><p class="sub">Loading…</p>`; }
   const R = Object.entries(ROLES), O = (v, t, s) => `<option value="${esc(v)}" ${s ? "selected" : ""}>${esc(t)}</option>`;
   const waiting = USERS.filter((u) => !u.active).length;
-  return `<h1>Users</h1><p class="sub">People create their own account on the sign-in page. Give each one a role (and a district for Field Officers and Government Officials), then tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
+  return `<h1>Users</h1><p class="sub">Add each person here: the system gives them a temporary password, which you pass on to them privately; they choose their own password the first time they sign in. People who created their own account on the sign-in page appear below without a role until you give them one and tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
+  ${ro ? "" : `<div class="card"><h2>Add a user</h2><div class="grid g4">
+    <div class="field"><label class="req">Full name</label><input id="nuName" maxlength="80"></div>
+    <div class="field"><label class="req">Email</label><input id="nuEmail" type="email" maxlength="120"></div>
+    <div class="field"><label class="req">Role</label><select id="nuRole">${O("", "Choose…", true)}${R.map(([k, r]) => O(k, r.label, false)).join("")}</select></div>
+    <div class="field"><label>District</label><select id="nuDist">${O("", "All / not needed", true)}${DISTRICTS.map((d) => O(d.code, d.name, false)).join("")}</select><span class="small muted">Required for Field Officers and Government Officials.</span></div></div>
+    <div class="row"><button class="btn primary" id="nuGo">Create user</button><span class="small" id="nuMsg"></span></div></div>`}
   <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>District</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
   ${USERS.map((u) => `<tr data-uid="${esc(u.user_id)}" ${u.active ? "" : 'style="background:var(--amber-50,#FFF8E6)"'}><td>${ro ? esc(u.full_name) : `<input data-u="full_name" value="${esc(u.full_name)}" style="width:160px">`}</td><td class="small">${esc(u.email)}</td>
     <td>${ro ? esc(u.role ? ROLES[u.role].label : "—") : `<select data-u="role">${O("", "No role", !u.role)}${R.map(([k, r]) => O(k, r.label, u.role === k)).join("")}</select>`}</td>
     <td>${ro ? esc(u.district_scope ? dist(u.district_scope).name : "All") : `<select data-u="district_scope">${O("", "All / not needed", !u.district_scope)}${DISTRICTS.map((d) => O(d.code, d.name, u.district_scope === d.code)).join("")}</select>`}</td>
     <td>${ro ? (u.active ? "Yes" : "No") : `<input type="checkbox" data-u="active" ${u.active ? "checked" : ""} ${u.user_id === (PROFILE && PROFILE.user_id) ? "disabled" : ""}>`}</td><td class="small">${esc(String(u.created_at).slice(0, 10))}</td>
-    ${ro ? "" : `<td><button class="btn small" data-usave="${esc(u.user_id)}">Save</button></td>`}</tr>`).join("") || '<tr><td colspan="7" class="muted">No users yet.</td></tr>'}</table></div></div>`;
+    ${ro ? "" : `<td style="white-space:nowrap"><button class="btn small" data-usave="${esc(u.user_id)}">Save</button> ${u.user_id === (PROFILE && PROFILE.user_id) ? "" : `<button class="btn small" data-upw="${esc(u.user_id)}" title="Issue a new temporary password">New password</button>`}</td>`}</tr>`).join("") || '<tr><td colspan="7" class="muted">No users yet.</td></tr>'}</table></div></div>`;
+}
+async function userAdmin(body) {
+  const { data, error } = await sb.functions.invoke("admin-users", { body });
+  if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {} throw new Error(msg); }
+  return data;
+}
+function showTempPassword(title, email, pw) {
+  modal(`<h2>${esc(title)}</h2><p>Give these sign-in details to the person privately (in person or by phone, not in a group chat). They will choose their own password when they first sign in. This password is shown only once.</p>
+  <table><tr><th>Address</th><td>${esc(location.origin)}</td></tr><tr><th>Email</th><td>${esc(email)}</td></tr><tr><th>Temporary password</th><td><code id="tpPw" style="font-size:16px;letter-spacing:1px">${esc(pw)}</code></td></tr></table>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="tpCopy">Copy details</button><button class="btn primary" data-close>Done</button></div>`,
+  () => { $("#tpCopy").onclick = () => { navigator.clipboard.writeText("SARP YED Management System\n" + location.origin + "\nEmail: " + email + "\nTemporary password: " + pw + "\nYou will choose your own password when you first sign in.").then(() => toast("Copied"), () => toast("Copy not allowed here; select the text instead")); }; });
 }
 function bindUsers() {
+  if ($("#nuGo")) $("#nuGo").onclick = async () => {
+    const v = { action: "create", full_name: $("#nuName").value.trim(), email: $("#nuEmail").value.trim(), role: $("#nuRole").value, district_scope: $("#nuDist").value || null }, m = $("#nuMsg");
+    const bad = v.full_name.length < 3 ? "Enter the full name" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "Enter a valid email" : !v.role ? "Choose a role" : ["FO", "GO"].includes(v.role) && !v.district_scope ? "Choose the district" : "";
+    if (bad) { m.textContent = bad; m.className = "small bad"; return; }
+    $("#nuGo").disabled = true; m.textContent = "Creating…"; m.className = "small muted";
+    try { const r = await userAdmin(v); USERS = null; render(); showTempPassword("User created: " + v.full_name, r.email, r.password); }
+    catch (e) { m.textContent = e.message; m.className = "small bad"; $("#nuGo").disabled = false; }
+  };
+  document.querySelectorAll("[data-upw]").forEach((b) => (b.onclick = () => {
+    const u = (USERS || []).find((x) => x.user_id === b.dataset.upw); if (!u) return;
+    modal(`<h2>New temporary password</h2><p>${esc(u.full_name || u.email)} will no longer be able to sign in with their current password. Continue?</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn warn" id="mok">Issue new password</button></div>`,
+      () => { $("#mok").onclick = async () => { $("#mok").disabled = true; try { const r = await userAdmin({ action: "reset_password", user_id: u.user_id }); closeModal(); showTempPassword("New password for " + (u.full_name || u.email), r.email, r.password); } catch (e) { closeModal(); toast(e.message); } }; });
+  }));
   document.querySelectorAll("[data-usave]").forEach((b) => (b.onclick = async () => {
     const tr = b.closest("tr"), g = (k) => tr.querySelector(`[data-u="${k}"]`), v = { full_name: g("full_name").value.trim(), role: g("role").value || null, district_scope: g("district_scope").value || null, active: g("active").checked };
     if (v.active && !v.role) return toast("Choose a role before making the user active");
