@@ -567,6 +567,8 @@ test("TC-54", "Usability", "Escape closes a dialog without saving", "Accessibili
 test("TC-55", "Location", "District → DS → GND cascade with automatic, locked SARP code", "Location rules 1–3, 5, 6",
   "DS disabled until district; only that district's DS and that DS's GNDs; SARP code read-only and follows the GND; resets on change", async (page, h) => {
     await h.role("FO"); await h.nav("register");
+    expect((await page.inputValue('[name="district"]')) === "VAV" && (await page.inputValue('[name="ds"]')) === "Vavuniya", "session district/DS not used as the start");
+    await page.selectOption("#sDist", ""); await page.click("#sSave"); await page.waitForTimeout(100);
     expect((await page.inputValue('[name="district"]')) === "" && (await page.isDisabled('[name="ds"]')) && (await page.isDisabled('[name="gn"]')), "not empty/disabled at start");
     await page.selectOption('[name="district"]', "VAV"); const ds = await page.$$eval('[name="ds"] option', (o) => o.map((x) => x.value).filter(Boolean));
     expect(ds.join("|") === "Vavuniya|Vavuniya South|Vengalacheddikulam" && (await page.isDisabled('[name="gn"]')), "DS " + ds.join("|"));
@@ -851,6 +853,22 @@ test("TC-78", "Location", "Imported record with a location not on the master dat
     await page.selectOption("#eLoc [name=gn]", { index: 1 }); await h.ok(); const a = await h.app(id);
     expect(a.status !== "DRF" && /^VAU\d+$/.test(a.sarpCode) && !a.locIssue, "status " + a.status + " " + a.sarpCode);
     return `Flagged at import; completed with ${a.sarpCode} (status ${a.status})`;
+  });
+
+test("TC-79", "Registration v1.3", "Session setup in the main system works like the capture form", "Uniformity with the capture form",
+  "Same fields; name and device required; categories added or removed apply to the form; records keep capturer, device and venue; progress counted", async (page, h) => {
+    await h.role("FO"); await h.nav("register");
+    const labels = await page.$$eval("#sessCard label", (l) => l.map((x) => x.textContent.trim()));
+    const want = ["Captured by (your name)", "Device code (unique per device)", "Venue / session", "Target number of applicants", "Youth age band: from", "Youth age band: to", "Session district (optional)", "Session DS division (optional)", "Business categories shown in the form"];
+    expect(want.every((w) => labels.includes(w)), labels.join("|"));
+    await page.fill("#sDevice", ""); await page.click("#sSave"); expect(/required/.test(await h.toast()), "saved without device");
+    await page.fill("#sDevice", "L7"); await page.fill("#sCatNew", "Spice processing"); await page.click("#sCatAdd"); await page.selectOption("#sCatSel", "Plant nursery"); await page.click("#sCatDel"); await page.click("#sSave"); await page.waitForTimeout(100);
+    const cats = await page.$$eval('[name="category"] option', (o) => o.map((x) => x.value));
+    expect(cats.includes("Spice processing") && !cats.includes("Plant nursery") && cats.includes("__other__"), cats.join("|"));
+    await page.click("[data-fill]"); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
+    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]); expect(a.device === "L7" && a.capturedBy && a.venue !== undefined, JSON.stringify([a.device, a.capturedBy]));
+    await h.nav("register"); const prog = await page.textContent("#sessCard"); expect(/1 of 85 registered today/.test(prog), prog.slice(-120));
+    return `All ${want.length} fields; categories applied; record device ${a.device}; progress shown`;
   });
 (async () => {
   const only = process.argv[2] ? process.argv[2].split(",") : null;

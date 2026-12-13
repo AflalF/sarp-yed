@@ -524,6 +524,7 @@ function seedData() {
     apps,
     counters,
     audit: [{ time: nowStr(), user: "System", role: "", action: "Demo data loaded", ref: "" }],
+    session: { capturedBy: "S. Kumaran", device: "VAV-1", venue: "Vavuniya DS office", target: 85, district: "VAV", ds: "Vavuniya", categories: CATEGORIES.slice(), saved: true },
     cfg: { ageMin: 18, ageMax: 35, maxGrant: 900000, projectValue: 2000000, projectRule: "ceiling", aiEnabled: true, aiTestPassed: true },
     imports: [],
   };
@@ -940,16 +941,56 @@ function viewDocs(a) {
   <td class="row" style="gap:6px">${canUpload(d) && x.status !== "Verified" ? `<button class="btn small" data-up="${d.k}">${x.status === "Missing" ? "Upload" : "Replace"}</button>` : ""}${canVerify && ["Uploaded", "Under review"].includes(x.status) ? `<button class="btn small primary" data-ver="${d.k}">Verify</button><button class="btn small warn" data-ret="${d.k}">Return</button>` : ""}</td></tr>`; }).join("")}</table></div>
   <p class="small muted">G1 registration complete · G2 interview decision · G3 submit for verification · G4 release to management (all Verified). Uploads are virus-scanned (simulated) and versioned.</p></div>`;
 }
+// Session setup: same fields and rules as the offline capture form's Session setup
+function sess() { if (!DB.session) DB.session = { capturedBy: ROLES.FO.user, device: "", venue: "", target: 85, district: "", ds: "", categories: CATEGORIES.slice(), saved: false }; return DB.session; }
+function viewSession() {
+  const S = sess(), d = dist(S.district), cats = ui.sessCats || S.categories, done = DB.apps.filter((a) => a.device && a.device === S.device && String(a.createdAt || "").startsWith(today())).length;
+  const O = (v, t, sel) => `<option value="${esc(v)}" ${sel ? "selected" : ""}>${esc(t ?? v)}</option>`;
+  return `<div class="card" id="sessCard" style="margin-bottom:14px"><h2>Session setup</h2>
+  <div class="grid g4">
+    <div class="field"><label class="req">Captured by (your name)</label><input id="sCapturer" maxlength="60" value="${esc(S.capturedBy)}"></div>
+    <div class="field"><label class="req">Device code (unique per device)</label><input id="sDevice" maxlength="12" placeholder="e.g. L1" value="${esc(S.device)}"></div>
+    <div class="field"><label>Venue / session</label><input id="sVenue" maxlength="80" value="${esc(S.venue)}"></div>
+    <div class="field"><label>Target number of applicants</label><input id="sTarget" type="number" min="1" max="2000" value="${esc(S.target)}"></div>
+    <div class="field"><label>Youth age band: from</label><input value="${DB.cfg.ageMin}" readonly title="Programme rule, set in Settings"></div>
+    <div class="field"><label>Youth age band: to</label><input value="${DB.cfg.ageMax}" readonly title="Programme rule, set in Settings"><span class="small muted">Programme rule, set by the Administrator in Settings</span></div>
+    <div class="field"><label>Session district (optional)</label><select id="sDist">${O("", "None")}${[ROLES.FO.scope].map((c) => O(c, dist(c).name, S.district === c)).join("")}</select></div>
+    <div class="field"><label>Session DS division (optional)</label><select id="sDS" ${d ? "" : "disabled"}>${O("", d ? "None" : "Choose district first")}${d ? d.ds.map((x) => O(x, x, S.ds === x)).join("") : ""}</select><span class="small muted">New entries start with this district and DS division; it can still be changed per applicant.</span></div>
+  </div>
+  <div class="field" style="margin-top:6px"><label>Business categories shown in the form</label>
+    <div class="row"><select id="sCatSel" style="min-width:280px">${cats.map((c) => O(c)).join("")}</select><button type="button" class="btn small" id="sCatDel">Remove selected</button></div>
+    <div class="row" style="margin-top:8px"><input id="sCatNew" maxlength="60" placeholder="New category name" style="min-width:280px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--card)"><button type="button" class="btn small" id="sCatAdd">Add category</button><button type="button" class="btn small" id="sCatReset">Reset to the standard ${CATEGORIES.length}</button></div>
+    <span class="small muted">${cats.length} categories, plus Other (type) in the form. Changes apply when you click Save setup.</span></div>
+  <div class="row" style="justify-content:space-between;margin-top:10px"><span class="small ${S.saved ? "muted" : "bad"}">${S.saved ? `Session ${esc(S.device)}${S.venue ? " · " + esc(S.venue) : ""}: <b>${done}</b> of ${esc(S.target)} registered today` : "Fill in your name and device code, then click Save setup to start registering."}</span><button type="button" class="btn primary" id="sSave">Save setup</button></div></div>`;
+}
+function bindSession() {
+  if (!$("#sessCard")) return; const S = sess();
+  const keepInputs = () => ({ capturedBy: $("#sCapturer").value, device: $("#sDevice").value, venue: $("#sVenue").value, target: $("#sTarget").value });
+  $("#sDist").onchange = () => { const d = dist($("#sDist").value); $("#sDS").innerHTML = `<option value="">${d ? "None" : "Choose district first"}</option>` + (d ? d.ds.map((x) => `<option>${esc(x)}</option>`).join("") : ""); $("#sDS").disabled = !d; };
+  const cats = () => (ui.sessCats || S.categories).slice();
+  $("#sCatDel").onclick = () => { const v = $("#sCatSel").value, c = cats(); if (c.length <= 1) return toast("Keep at least one category"); ui.sessCats = c.filter((x) => x !== v); const k = keepInputs(); render(); Object.entries({ sCapturer: k.capturedBy, sDevice: k.device, sVenue: k.venue, sTarget: k.target }).forEach(([id, v]) => ($("#" + id).value = v)); };
+  $("#sCatAdd").onclick = () => { const v = $("#sCatNew").value.trim().replace(/\s+/g, " "), c = cats(); if (!v) return toast("Type the new category name"); if (c.some((x) => x.toLowerCase() === v.toLowerCase())) return toast("That category is already on the list"); ui.sessCats = c.concat(v); const k = keepInputs(); render(); Object.entries({ sCapturer: k.capturedBy, sDevice: k.device, sVenue: k.venue, sTarget: k.target }).forEach(([id, x]) => ($("#" + id).value = x)); };
+  $("#sCatReset").onclick = () => { ui.sessCats = CATEGORIES.slice(); render(); };
+  $("#sSave").onclick = () => {
+    const cap = $("#sCapturer").value.trim(), dev = $("#sDevice").value.trim().toUpperCase(), tg = Number($("#sTarget").value);
+    if (!cap || !dev) return toast("Captured by and Device code are required");
+    if (!/^[A-Z0-9-]{1,12}$/.test(dev)) return toast("Device code: letters, numbers and - only (e.g. L1)");
+    if (!(Number.isInteger(tg) && tg >= 1 && tg <= 2000)) return toast("Target: a whole number from 1 to 2000");
+    Object.assign(S, { capturedBy: cap, device: dev, venue: $("#sVenue").value.trim(), target: tg, district: $("#sDist").value, ds: $("#sDS").value, categories: (ui.sessCats || S.categories).slice(), saved: true });
+    ui.sessCats = null; ui.lastReg = { ...ui.lastReg, loc: S.ds || ui.lastReg.loc }; log(`Session setup saved: ${dev}${S.venue ? ", " + S.venue : ""}; ${S.categories.length} categories`); save(); toast("Session setup saved"); render();
+  };
+}
 function viewRegister() {
   const d = dist(ROLES.FO.scope), O = (v, t) => `<option value="${esc(v)}">${esc(t ?? v)}</option>`;
-  return `<h1>New registration</h1><p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${esc(d.name)}. Fields marked * are required; the rest can be completed later. Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review.</p>
-  <form id="regForm" class="card" novalidate>
+  const S = sess();
+  return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${esc(d.name)}. Fields marked * are required; the rest can be completed later. Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review.</p>
+  <form id="regForm" class="card" novalidate ${S.saved ? "" : 'style="opacity:.55;pointer-events:none" aria-disabled="true"'}>
   <h3>Registration details</h3><div class="grid g3">
     <div class="field"><label class="req">Registration date</label><input name="regDate" type="date" value="${esc(ui.lastReg.date || today())}" max="${today()}"><span class="small muted">The actual date the applicant registered (not the system date)</span></div>
-    <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"><option value=""></option>${dsOptions(ui.lastReg.loc || "", "")}</select><span class="small muted">Where the registration took place</span></div>
+    <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"><option value=""></option>${dsOptions(ui.lastReg.loc || S.ds || "", "")}</select><span class="small muted">Where the registration took place</span></div>
   </div>
   <h3>Location</h3><p class="small muted" style="margin:-4px 0 8px">District → DS division → GND name. The GND number and SARP code fill in from the master data; the SARP code cannot be changed.</p>
-  ${locFieldsHtml({}, role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code))}
+  ${locFieldsHtml({ district: S.district, ds: S.ds }, role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code))}
   <div class="grid g3"><div class="field"><label>Agrarian Service Centre</label><input name="asc" maxlength="80"></div></div>
   <h3>Personal details</h3><div class="grid g3">
     <div class="field"><label class="req">Full name (as on NIC)</label><input name="name" maxlength="150"></div>
@@ -966,7 +1007,7 @@ function viewRegister() {
   </div>
   <h3>Business and land</h3><div class="grid g3">
     <div class="field"><label class="req">Proposed agribusiness</label><input name="business" maxlength="200"></div>
-    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${CATEGORIES.map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
+    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${S.categories.map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
     <div class="field" id="catOtherW" hidden><label class="req">Business category (type)</label><input name="catOther" maxlength="80"></div>
     <div class="field"><label class="req">Type of business</label><select name="type">${O("", "")}${O("Start-up")}${O("Scale-up")}</select></div>
     <div class="field"><label>Business registered?</label><select name="bizReg">${O("", "")}${O("Yes")}${O("No")}</select></div>
@@ -1517,7 +1558,7 @@ function openPackage(a) {
 function setPath(obj, path, val) { const p = path.split("."); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; const last = p[p.length - 1]; o[last] = typeof o[last] === "number" || /^-?\d+(\.\d+)?$/.test(val) ? (val === "" ? 0 : +val) : val; }
 function bindAfterRender() {
   const fq = $("#fq"); if (fq) { fq.oninput = () => { ui.filter.q = fq.value; const pos = fq.selectionStart; render(); const n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); }; }
-  const form = $("#regForm"); if (form) bindRegister(form);
+  const form = $("#regForm"); if (form) bindRegister(form); bindSession();
   document.querySelectorAll("[data-flt]").forEach((el) => el.onchange = () => {
     const sc = el.dataset.scope, f = sc === "rep" ? ui.rep.f : ui.filter, k = el.dataset.flt; f[k] = el.value;
     if (k === "district") { if (f.ds && !(f.district ? dist(f.district).ds : []).includes(f.ds)) f.ds = ""; if (f.district) { f.gn = ""; f.gnNo = ""; } }
@@ -1644,7 +1685,7 @@ function bindRegister(form) {
     const a = { rec: "R" + pad(DB.apps.length + 1, 5), id: null, status: "DRF", version: 1, district: dc, ds: L.ds, gn: L.gn, gnNo: L.gnNo, sarpCode: L.sarpCode, gnFromList: true, asc: val("asc"), name: val("name"), gender: val("gender"), dob: val("dob"), nic: val("nic").toUpperCase(), lang: val("lang"), edu: val("edu"), mobile: val("mobile"), address: val("address"), business: val("business"), category: cat, product: val("business"), type: val("type"), bizReg: val("bizReg"), bizRegNo: val("bizRegNo"), bizRegAuth: val("bizRegAuth"), landOwn: val("landOwn"), landExtent: val("landExtent") ? (+val("landExtent")).toFixed(2) : "", experience: val("experience"),
       finPlan: fin.some((x) => x !== null) ? { total: fin[0] || 0, own: fin[1] || 0, loan: fin[2] || 0, sarp: fin[3] || 0 } : null, resExText: val("resExText"), resRqText: val("resRqText"), resEx, resRq,
       whatsapp: val("whatsapp"), email: val("email"), regLoc: val("regLoc"), createdAt: nowStr(), stv: null, ministry: {}, minLog: [], exc: null, finFinal: null,
-      consent: true, consultConsent: "", regDate: val("regDate"), fo: ROLES.FO.user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
+      consent: true, consultConsent: "", regDate: val("regDate"), capturedBy: sess().capturedBy, device: sess().device, venue: sess().venue, fo: ROLES.FO.user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
     DOCS.forEach((x) => { if (docApplies(a, x)) a.docs[x.k] = { status: "Missing", file: null, by: null, comment: "" }; });
     a.docs.nic = { status: "Uploaded", file: "nic_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" }; a.docs.consent = { status: "Uploaded", file: "consent_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" };
     ui.lastReg = { date: a.regDate, loc: a.regLoc };
