@@ -4,238 +4,273 @@
   "area": "Live database: roles and rules",
   "name": "New sign-up gets a profile with no role and no access",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-02",
   "area": "Live database: roles and rules",
-  "name": "Field Officer registers in own district; server issues record R000001 and ID SARP-VAV-0001",
+  "name": "Field Officer registers in own district; server issues record and ID SARP-VAV-0001",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-03",
   "area": "Live database: roles and rules",
   "name": "Field Officer cannot register outside own district",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-04",
   "area": "Live database: roles and rules",
   "name": "Location that does not match the master data is refused",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-05",
   "area": "Live database: roles and rules",
   "name": "Registered record without a GND is refused",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-06",
   "area": "Live database: roles and rules",
-  "name": "Draft without a location is accepted and gets no beneficiary ID",
+  "name": "Draft without a location is accepted, no beneficiary ID",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-07",
   "area": "Live database: roles and rules",
   "name": "A new record cannot start at a later status",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-08",
   "area": "Live database: roles and rules",
   "name": "Field Officer cannot do the Senior Team verification",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-09",
   "area": "Live database: roles and rules",
   "name": "Edit based on an out-of-date copy is refused",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-10",
   "area": "Live database: roles and rules",
-  "name": "Up-to-date edit is saved and the version goes to 2",
+  "name": "Up-to-date edit is saved, version 2",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-11",
   "area": "Live database: roles and rules",
   "name": "Field Officer can add to but not read the audit log",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-12",
   "area": "Live database: roles and rules",
-  "name": "Field Officer cannot change settings or the location master data",
+  "name": "Field Officer cannot change settings or the location master",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-13",
   "area": "Live database: roles and rules",
   "name": "Field Officer cannot give themselves another role",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-14",
   "area": "Live database: roles and rules",
-  "name": "Internal database functions cannot be called directly",
+  "name": "Field Officer sees only their own user profile",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-15",
   "area": "Live database: roles and rules",
-  "name": "Field Officer in another district cannot see or change the record",
+  "name": "Internal database functions cannot be called directly",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-16",
   "area": "Live database: roles and rules",
-  "name": "Senior Team sees records in all districts",
+  "name": "Upload duplicate check returns only the matching NIC",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-17",
   "area": "Live database: roles and rules",
-  "name": "Same NIC in another district goes to eligibility review, no ID",
+  "name": "Field Officer in another district cannot see or change the record",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-18",
   "area": "Live database: roles and rules",
-  "name": "Senior Team verifies a registered record",
+  "name": "Mannar officer's upload check sees the NIC registered in Vavuniya",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-19",
   "area": "Live database: roles and rules",
-  "name": "District cannot change once the beneficiary ID is issued",
+  "name": "Senior Team sees records in all districts",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-20",
   "area": "Live database: roles and rules",
-  "name": "Ministry sees only Senior-Team-verified records",
+  "name": "Same NIC registered in another district goes to eligibility review",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-21",
   "area": "Live database: roles and rules",
-  "name": "Ministry records its screening decision",
+  "name": "Senior Team verifies a registered record",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-22",
   "area": "Live database: roles and rules",
-  "name": "Ministry cannot touch unverified records",
+  "name": "District cannot change once the beneficiary ID is issued",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-23",
   "area": "Live database: roles and rules",
-  "name": "Ministry cannot register applicants",
+  "name": "Ministry sees only Senior-Team-verified records",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-24",
   "area": "Live database: roles and rules",
-  "name": "Freelancer sees no records until one is assigned to them",
+  "name": "Ministry records its screening decision",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-25",
   "area": "Live database: roles and rules",
-  "name": "Manager reads the audit log; entries carry the server-stamped name and role",
+  "name": "Ministry cannot touch unverified records",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-26",
   "area": "Live database: roles and rules",
-  "name": "Audit log cannot be edited or deleted",
+  "name": "Ministry cannot register applicants",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-27",
   "area": "Live database: roles and rules",
-  "name": "Only the System Administrator can change settings (Manager refused)",
+  "name": "Ministry cannot use the upload duplicate check",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-28",
   "area": "Live database: roles and rules",
-  "name": "System Administrator does not see applicant personal data",
+  "name": "Freelancer sees no records until one is assigned",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-29",
   "area": "Live database: roles and rules",
-  "name": "System Administrator can change settings",
+  "name": "Manager reads the audit log; server-stamped name and role",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-30",
   "area": "Live database: roles and rules",
-  "name": "System Administrator cannot remove their own access",
+  "name": "Audit log cannot be edited or deleted",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-31",
   "area": "Live database: roles and rules",
-  "name": "System Administrator activates another user",
+  "name": "Management sees all user profiles",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-32",
   "area": "Live database: roles and rules",
-  "name": "System Administrator can reload location master data",
+  "name": "Only the System Administrator can change settings",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-33",
   "area": "Live database: roles and rules",
-  "name": "Account without access sees nothing and cannot register",
+  "name": "System Administrator does not see applicant personal data",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "DB-34",
   "area": "Live database: roles and rules",
-  "name": "Visitors who are not signed in cannot read any table",
+  "name": "System Administrator can change settings",
   "result": "PASS",
-  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
+ },
+ {
+  "id": "DB-35",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator cannot remove their own access",
+  "result": "PASS",
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
+ },
+ {
+  "id": "DB-36",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator activates another user",
+  "result": "PASS",
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
+ },
+ {
+  "id": "DB-37",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator can reload location master data",
+  "result": "PASS",
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
+ },
+ {
+  "id": "DB-38",
+  "area": "Live database: roles and rules",
+  "name": "Account without access sees nothing and cannot register",
+  "result": "PASS",
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
+ },
+ {
+  "id": "DB-39",
+  "area": "Live database: roles and rules",
+  "name": "Visitors not signed in cannot read tables or call functions",
+  "result": "PASS",
+  "detail": "Final run 14 Dec 2026 on the live database as real signed-in roles; rolled back (no data left)"
  },
  {
   "id": "LV-01",
@@ -404,5 +439,68 @@
   "name": "Upload template downloads from the live site",
   "result": "PASS",
   "detail": ""
+ },
+ {
+  "id": "LV-25",
+  "area": "Final live checks",
+  "name": "indo-lanka.net serves the system over https; sign-in page full width; badge says SARP YED DATABASE",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-26",
+  "area": "Final live checks",
+  "name": "Security headers present (CSP, HSTS, nosniff, referrer policy)",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-27",
+  "area": "Final live checks",
+  "name": "Not signed in: applicant and user tables refused (401); user-admin function refused (401)",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-28",
+  "area": "Final live checks",
+  "name": "Signed in as System Administrator: every menu screen opens with no errors; 3 users listed; 1,608 GNDs loaded",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-29",
+  "area": "Final live checks",
+  "name": "Template, demo, capture form and client library served; unknown page gives 404",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-30",
+  "area": "Final live checks",
+  "name": "Database starts clean for go-live: 0 applicants, ID counters at 0, no test accounts left",
+  "result": "PASS",
+  "detail": "3 System Administrator accounts; 2 have not signed in yet"
+ },
+ {
+  "id": "LV-31",
+  "area": "Final live checks",
+  "name": "Database security and performance advisors: no open warnings except the intended ones and leaked-password protection (paid plan)",
+  "result": "PASS",
+  "detail": "Performance items fixed in migration 20261214010000"
+ },
+ {
+  "id": "LV-32",
+  "area": "Final live checks",
+  "name": "Real document storage (consent forms, NIC copies, photos, quotations)",
+  "result": "OPEN",
+  "detail": "Only file names recorded; originals kept in the project folder"
+ },
+ {
+  "id": "LV-33",
+  "area": "Final live checks",
+  "name": "Official GND numbers loaded",
+  "result": "OPEN",
+  "detail": "0 of 1,608 GNDs have a number; data needed"
  }
 ]
