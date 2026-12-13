@@ -1,7 +1,7 @@
 import os
 import json,random,datetime
 random.seed(18)
-gn=json.load(open(os.path.join(os.path.dirname(__file__),'../../capture-form/ds_gn_audit_list.json')))
+gn=json.load(open(os.path.join(os.path.dirname(__file__),'../../capture-form/location_master.json')))['rows']
 cats=["Vegetable cultivation","Fruit cultivation","Mushroom production","Protected agriculture","Plant nursery","Organic agriculture","Irrigation technology","Livestock","Aquaculture","Post-harvest management","Food processing","Value addition","Marketing"]
 ML=[31,29,31,30,31,30,31,31,30,31,30,31]
 def nic(d,female,old):
@@ -11,11 +11,11 @@ def nic(d,female,old):
 names_si=["සමන් කුමාර","නිමාලි පෙරේරා","කසුන් බණ්ඩාර"];names_ta=["கணேசன் ராஜா","மாலதி சிவம்","அருண் குமார்"]
 recs=[]
 for i in range(85):
-    g=random.choice(gn); d,ds,_,gname=g
+    g=random.choice(gn); d,ds,gname,_,sarp=g
     female=random.random()<0.5
     dob=datetime.date(random.randint(1989,2007),random.randint(1,12),random.randint(1,28))
     old=dob.year<2000 and random.random()<0.5
-    r={"district":d,"dsMode":"list","ds":ds,"gnMode":"list","gnName":gname,"gnNo":"",
+    r={"district":d,"ds":ds,"gnName":gname,"gnNo":"","sarpCode":sarp,
        "name":(random.choice(names_si+names_ta) if i%10==0 else f"Applicant {i+1:03d} Test")+(f" {i+1:03d}" if i%10==0 else ""),
        "nic":nic(dob,female,old),"dob":dob.isoformat(),"gender":"Female" if female else "Male",
        "lang":random.choice(["Sinhala","Tamil","English"]),"edu":random.choice(["","G.C.E. O/L","G.C.E. A/L","Diploma","Degree"]),
@@ -28,8 +28,7 @@ for i in range(85):
        "resExText":"" if i%3 else "2 cows, small shed, dug well","resRqText":"" if i%4 else "Polytunnel 20 x 8 m; drip kit",
        "resEx":[],"resRq":[],"consent":"Yes","regDate":f"2026-11-{random.choice([18,18,18,19,20]):02d}","regLoc":ds,"consentRef":f"CF-{i+1:04d}","nicSeen":True,"remarks":"" if i%6 else "Line one remark, with comma and \"quotes\""}
     if r["bizReg"]=="Yes": r["bizRegNo"]=f"REG/{i+1}"; r["bizRegAuth"]="Divisional Secretariat"
-    if i%9==0: r["gnMode"]="other"; r["gnName"]=f"Typed GN {i+1}"; r["gnNo"]=str(100+i)
-    if i%17==0: r["dsMode"]="other"; r["ds"]=f"Typed DS {i+1}"; r["gnMode"]="other"; r["gnName"]=f"Typed GN {i+1}"; r["gnNo"]=""
+    if i%9==0: r["gnNo"]=str(100+i)
     if i%11==0: r["catMode"]="other"; r["category"]="Spice processing"
     if r["type"]=="Scale-up": r.update(exName=f"Farm {i+1}",exBrand="Fresh"+str(i),exInvest="250,000",exTurnover="600000",exProfit="-20000",exYears="2",exProfitable="No")
     if i%2==0: r.update(finTotal="2000000",finOwn="300000",finLoan="800000",finSarp="900000")

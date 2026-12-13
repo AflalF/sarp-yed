@@ -11,11 +11,11 @@ await p.fill('#sDevice','l1');await p.fill('#sVenue','Vavuniya DS');await p.clic
 const dists=await p.$$eval('[name=district] option',o=>o.map(x=>x.value).filter(Boolean));
 ok('District list is the 6 districts',JSON.stringify(dists)===JSON.stringify(['Anuradhapura','Vavuniya','Mannar','Puttalam','Kurunegala','Matale']),dists);
 ok('DS disabled until district chosen',await p.isDisabled('[name=ds]'));
-await p.selectOption('[name=district]','Matale');let ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Matale shows 5 audit DS + Other',ds.length===6,ds.length);
-await p.selectOption('[name=district]','Anuradhapura');ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Anuradhapura shows 15 audit DS + Other',ds.length===16,ds.length);
-await p.selectOption('[name=district]','Kurunegala');ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Kurunegala shows 25 audit DS + Other',ds.length===26,ds.length);
+await p.selectOption('[name=district]','Matale');let ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Matale shows 5 DS (no Other)',ds.length===5,ds.length);
+await p.selectOption('[name=district]','Anuradhapura');ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Anuradhapura shows 15 DS',ds.length===15,ds.length);
+await p.selectOption('[name=district]','Kurunegala');ds=await p.$$eval('[name=ds] option',o=>o.map(x=>x.value).filter(Boolean));ok('Kurunegala shows 25 DS',ds.length===25,ds.length);
 await p.selectOption('[name=district]','Vavuniya');await p.selectOption('[name=ds]','Vavuniya South');
-await p.selectOption('[name=gn]','__other__');ok('GN Other: manual GN number and name shown',await p.isVisible('[name=gnNoManual]')&&await p.isVisible('#gnManNote'));
+ok('No Other (type) for GND',!(await p.$$eval('[name=gn] option',o=>o.some(x=>/Other/.test(x.textContent)))));
 // required-only record
 const fillReq=async(o)=>{for(const[k,v]of Object.entries(o)){const el=await p.$(`[name="${k}"]`);const t=await el.evaluate(e=>e.tagName+'|'+e.type);if(t.startsWith('SELECT'))await p.selectOption(`[name="${k}"]`,v);else if(t.endsWith('radio'))await p.check(`[name="${k}"][value="${v}"]`);else if(t.endsWith('checkbox')){if(v)await p.check(`[name="${k}"]`);}else await p.fill(`[name="${k}"]`,v);}};
 await fillReq({name:'Req Only',nic:'200012345678'});
@@ -26,25 +26,25 @@ await fillReq({gender:'Male',lang:'Tamil',mobile:'0771234567',address:'1 Main St
 await p.click('button[type=submit]');ok('Blocked without GN and registration location',(await T()).includes('required'),await T());
 ok('Registration location marked red; date defaults to today',await p.$eval('[name=regLoc]',e=>e.classList.contains('bad'))&&(await p.inputValue('[name=regDate]'))===new Date().toLocaleDateString('en-CA'));
 ok('No Indo-Lanka consultancy question on the form',(await p.locator('[name=consultConsent]').count())===0);
-ok('Manual GN name marked red',await p.$eval('[name=gnNameManual]',e=>e.classList.contains('bad')));
-await fillReq({gnNoManual:'214',gnNameManual:'Nedunkulam',regLoc:'Vavuniya South'});await p.click('button[type=submit]');
+ok('GND name marked red',await p.$eval('[name=gn]',e=>e.classList.contains('bad')));
+await fillReq({gn:'VAU01',regLoc:'Vavuniya South'});await p.click('button[type=submit]');
 const t1=await T();ok('Saves with only required fields (edu, land, experience, WhatsApp, email optional)',t1.includes('Saved: L1-001'),t1);
-ok('Typed GN flagged for checking',t1.includes('flagged'));
+ok('Saved record carries the SARP code',(await p.evaluate(()=>DB.records[0].sarpCode))==='VAU01');
 ok('District and DS kept for next entry',await p.inputValue('[name=district]')==='Vavuniya'&&await p.inputValue('[name=ds]')==='Vavuniya South');
 // GN list load
 await p.click('nav button[data-tab=setup]');await p.setInputFiles('#gnFile',__dirname+'/out/gn_list.xlsx');await p.waitForTimeout(500);
-ok('GN list loads from Excel (GN number optional, so 6 rows load)',(await T()).includes('Loaded 6'),await T());
+ok('Master data loads from Excel (6 GNDs)',(await T()).includes('Loaded 6 GNDs'),await T());
 
-await p.setInputFiles('#gnFile',OUT+'gn_list.csv');await p.waitForTimeout(300);ok('GN list loads from CSV (quoted comma)',(await T()).includes('Loaded 1'),await T());
+await p.setInputFiles('#gnFile',OUT+'gn_list.csv');await p.waitForTimeout(300);ok('Master data loads from CSV (quoted comma)',(await T()).includes('Loaded 1'),await T());
 await p.setInputFiles('#gnFile',__dirname+'/out/gn_list.xlsx');await p.waitForTimeout(400);
 await p.click('nav button[data-tab=form]');await p.selectOption('[name=ds]','Vavuniya South');
 const gns=await p.$$eval('[name=gn] option',o=>o.map(x=>x.textContent).filter(Boolean));
-ok('GN dropdown shows only listed GN for the DS, plus Other',JSON.stringify(gns)===JSON.stringify(['214 – Nedunkulam','215 – Poovarasankulam','Other (type)']),gns);
-ok('Manual GN hidden when list loaded',!(await p.isVisible('[name=gnNoManual]')));
-await p.selectOption('[name=ds]','__other__');ok('DS Other falls back to typed GN',await p.isVisible('[name=gnNameManual]'));
+ok('GND dropdown shows only the GNDs of the DS',JSON.stringify(gns)===JSON.stringify(['Nedunkulam','Poovarasankulam']),gns);
+ok('SARP code empty until a GND is chosen',(await p.inputValue('[name=sarpCode]'))==='');
+ok('No Other (type) for DS',!(await p.$$eval('[name=ds] option',o=>o.some(x=>/Other/.test(x.textContent)))));
 await p.selectOption('[name=ds]','Vavuniya South');
 // full record with new sections
-await fillReq({gn:'215|Poovarasankulam',name:'Full Record',nic:'199935012345',gender:'Female',lang:'Tamil',mobile:'0762222222',address:'2 Lake Rd',business:'Greenhouse chillies',category:'Protected agriculture',type:'Scale-up',consent:'Yes',nicSeen:true});
+await fillReq({gn:'VAU02',name:'Full Record',nic:'199935012345',gender:'Female',lang:'Tamil',mobile:'0762222222',address:'2 Lake Rd',business:'Greenhouse chillies',category:'Protected agriculture',type:'Scale-up',consent:'Yes',nicSeen:true});
 ok('Scale-up section shown',await p.isVisible('#scaleCard'));
 await p.selectOption('[name=bizReg]','Yes');ok('Registration number and authority shown when Yes',await p.isVisible('[name=bizRegNo]')&&await p.isVisible('[name=bizRegAuth]'));
 await fillReq({resExText:'2 cows and a shed, dug well',resRqText:'Polytunnel 20 x 8 m, drip kit',exBrand:'Lake Fresh',finTotal:'2,000,000',finOwn:'300000',finLoan:'700000',finSarp:'950000'});
@@ -68,7 +68,7 @@ let [d]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('
 ok('Plain backup warns and downloads',fs.existsSync(OUT+'b_plain.json'));
 await p.click('nav button[data-tab=list]');await p.click('[data-edit]');
 await p.click('nav button[data-tab=list]');const edits=await p.$$('[data-edit]');await edits[1].click();
-ok('Edit restores GN dropdown and resource rows',await p.inputValue('[name=gn]')==='215|Poovarasankulam'&&(await p.$$('#resRq tr')).length===2);
+ok('Edit restores GN dropdown and resource rows',await p.inputValue('[name=gn]')==='VAU02'&&(await p.$$('#resRq tr')).length===2);
 ok('Edit restores resource descriptions',await p.inputValue('[name=resExText]')==='2 cows and a shed, dug well'&&await p.inputValue('[name=resRqText]')==='Polytunnel 20 x 8 m, drip kit');
 await p.fill('[name=remarks]','edited');await p.click('button[type=submit]');ok('Edit asks for new backup',(await T()).includes('new backup'));
 await p.click('nav button[data-tab=export]');ok('Export page shows changes since backup',(await p.textContent('#lastExp')).includes('Changes since last backup'));

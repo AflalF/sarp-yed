@@ -564,16 +564,21 @@ test("TC-54", "Usability", "Escape closes a dialog without saving", "Accessibili
 // =====================================================================
 // RUNNER
 // =====================================================================
-test("TC-55", "Registration v1.2", "Six districts and DS/GN audit list drive the location fields", "FR-REG-013",
-  "6 districts; FO DS list = Vavuniya audit DS + Other; GN list filtered by DS", async (page, h) => {
-    const n = await page.evaluate(() => DISTRICTS.length); expect(n === 6, "districts " + n);
+test("TC-55", "Location", "District → DS → GND cascade with automatic, locked SARP code", "Location rules 1–3, 5, 6",
+  "DS disabled until district; only that district's DS and that DS's GNDs; SARP code read-only and follows the GND; resets on change", async (page, h) => {
     await h.role("FO"); await h.nav("register");
-    const ds = await page.$$eval('[name="ds"] option', (o) => o.map((x) => x.textContent).filter(Boolean));
-    expect(ds.length === 4 && ds.includes("Vavuniya South") && ds[ds.length - 1] === "Other (type)", "DS: " + ds.join("|"));
-    expect(await page.isDisabled('[name="gn"]'), "GN enabled before DS");
-    await page.selectOption('[name="ds"]', "Vavuniya South"); const gn = await page.$$eval('[name="gn"] option', (o) => o.length);
-    expect(gn === 16, "GN options " + gn);
-    return `6 districts; ${ds.length - 1} DS + Other; ${gn - 2} GN for Vavuniya South`;
+    expect((await page.inputValue('[name="district"]')) === "" && (await page.isDisabled('[name="ds"]')) && (await page.isDisabled('[name="gn"]')), "not empty/disabled at start");
+    await page.selectOption('[name="district"]', "VAV"); const ds = await page.$$eval('[name="ds"] option', (o) => o.map((x) => x.value).filter(Boolean));
+    expect(ds.join("|") === "Vavuniya|Vavuniya South|Vengalacheddikulam" && (await page.isDisabled('[name="gn"]')), "DS " + ds.join("|"));
+    await page.selectOption('[name="ds"]', "Vavuniya South"); const gn = await page.$$eval('[name="gn"] option', (o) => o.map((x) => x.value).filter(Boolean));
+    const exp = await page.evaluate(() => gnFor("Vavuniya", "Vavuniya South").map((r) => r[4])); expect(gn.join() === exp.join() && gn.length > 5, "GND list");
+    await page.selectOption('[name="gn"]', gn[0]); const c1 = await page.inputValue('[name="sarpCode"]'), ro = await page.$eval('[name="sarpCode"]', (e) => e.readOnly);
+    await page.selectOption('[name="gn"]', gn[1]); const c2 = await page.inputValue('[name="sarpCode"]');
+    expect(c1 === gn[0] && c2 === gn[1] && ro, `codes ${c1} ${c2} ro ${ro}`);
+    await page.selectOption('[name="ds"]', "Vavuniya"); expect((await page.inputValue('[name="gn"]')) === "" && (await page.inputValue('[name="sarpCode"]')) === "", "DS change did not reset GND and code");
+    await page.selectOption('[name="gn"]', { index: 1 }); await page.selectOption('[name="district"]', "");
+    expect((await page.isDisabled('[name="ds"]')) && (await page.inputValue('[name="sarpCode"]')) === "" && (await page.inputValue('[name="gnNo"]')) === "", "district change did not reset");
+    return `3 DS for Vavuniya; ${gn.length} GNDs in Vavuniya South; SARP code ${c1} → ${c2}, read-only; resets work`;
   });
 test("TC-56", "Registration v1.2", "Age is shown read-only and gender is not filled from the NIC", "FR-REG-014",
   "Age box read-only with value; gender stays blank", async (page, h) => {
@@ -596,16 +601,18 @@ test("TC-57", "Registration v1.3", "Required fields follow the v1.3 list; option
     expect((await page.evaluate(() => DB.apps.length)) === before + 1 && a.edu === "" && a.landExtent === "" && a.whatsapp === "" && a.email === "" && a.regLoc === "Vavuniya South", "not saved as expected");
     return "Blocked without registration location; saved with optional fields blank";
   });
-test("TC-58", "Registration v1.2", "Other (type) for DS and category; typed GN is flagged; GN number kept", "FR-REG-013",
-  "Record keeps typed values, gnFromList false, GN number stored", async (page, h) => {
+test("TC-58", "Location", "Location fields are mandatory and come only from the master data", "Location rules 1–3, 6",
+  "No Other (type) for DS or GND; save blocked without GND; same-name GNDs show their SARP code", async (page, h) => {
     await h.role("FO"); await h.nav("register"); await page.click("[data-fill]");
-    await page.selectOption('[name="ds"]', "__other__"); await page.fill('[name="dsOther"]', "Vavuniya North"); await page.fill('[name="gnOther"]', "Nedunkerny"); await page.fill('[name="gnNo"]', "230B");
-    await page.selectOption('[name="category"]', "__other__"); await page.fill('[name="catOther"]', "Spice processing");
-    await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
-    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]);
-    expect(a.ds === "Vavuniya North" && a.gn === "Nedunkerny" && a.gnNo === "230B" && a.gnFromList === false && a.category === "Spice processing", JSON.stringify([a.ds, a.gn, a.gnNo, a.gnFromList, a.category]));
-    const ov = await page.textContent("main"); expect(/typed; check against audit list/.test(ov), "flag not shown");
-    return "Typed DS/GN/category stored; GN 230B; flagged on the record";
+    const other = await page.$$eval('[name="ds"] option, [name="gn"] option', (o) => o.filter((x) => /Other/.test(x.textContent)).length); expect(other === 0, "Other offered");
+    await page.selectOption('[name="gn"]', ""); const before = await page.evaluate(() => DB.apps.length); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120);
+    expect((await page.evaluate(() => DB.apps.length)) === before && /GND name/.test(await h.toast()), "saved without GND: " + (await h.toast()));
+    await page.selectOption('[name="district"]', ""); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120); expect(/District/.test(await h.toast()), "district not required");
+    const lbl = await page.evaluate(() => { const rows = gnFor("Kurunegala", "Maho"); return rows.filter((r) => r[2] === "Kumbukwewa").map((r) => gndLabel(r, rows)); });
+    expect(lbl.length === 3 && lbl.every((l) => /\(KUR\d+\)/.test(l)), lbl.join());
+    await page.selectOption('[name="district"]', "VAV"); await page.selectOption('[name="ds"]', "Vavuniya South"); await page.selectOption('[name="gn"]', { index: 2 }); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
+    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]); expect(a.sarpCode && /^VAU\d+$/.test(a.sarpCode) && a.ds === "Vavuniya South", JSON.stringify([a.sarpCode, a.ds]));
+    return `No Other; blocked without GND and district; Kumbukwewa shown as ${lbl.join(", ")}; saved with ${a.sarpCode}`;
   });
 test("TC-59", "Registration v1.2", "Business registration, financial plan and resource descriptions are saved and shown", "FR-REG-015, 016, 017",
   "Values on the record and on the overview", async (page, h) => {
@@ -697,19 +704,26 @@ test("TC-65", "SOP-01 changes", "WhatsApp number and email are optional and vali
     const ov = await page.textContent("main"); expect(/WhatsApp/.test(ov) && /youth@example.lk/.test(ov), "not shown");
     return `WhatsApp ${a.whatsapp}; email ${a.email}`;
   });
-test("TC-66", "SOP-01 changes", "Official GN numbers can be uploaded; choosing a GN name shows its number", "SOP-01 changes Pt 02",
-  "Upload matched and applied; registration form fills the number read-only; existing record filled", async (page, h) => {
-    const rows = await page.evaluate(() => [["District", "DS division", "GN number", "GN name"]].concat(gnFor("Vavuniya", "Vavuniya South").map((r, i) => [r[0], r[1], String(201 + i), r[3]]), [["Vavuniya", "Vavuniya South", "999", "Not A Real GN"], ["Vavuniya", "Vavuniya South", "bad#no", gnFor("Vavuniya", "Vavuniya South")[0][3]]]));
-    const b64 = await page.evaluate(async (r) => { const b = xlsx([{ name: "GN", rows: r }]); const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; buf.forEach((x) => (s += String.fromCharCode(x))); return btoa(s); }, rows);
-    const f = path.join(OUT, "gn_numbers.xlsx"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
-    await h.role("AD"); await h.nav("settings"); await page.setInputFiles("#gnUp", f); await page.waitForTimeout(400);
-    const prev = await page.textContent(".modal"); expect(/Not A Real GN/.test(prev) && /Invalid numbers/.test(prev), "preview " + prev.slice(0, 200));
-    await h.ok(); const st = await page.evaluate(() => gnNoStats().n); expect(st === rows.length - 3, "applied " + st);
-    await h.role("FO"); await h.nav("register"); await page.selectOption('[name="ds"]', "Vavuniya South"); await page.selectOption('[name="gn"]', { index: 1 }); await page.waitForTimeout(60);
-    const no = await page.inputValue('[name="gnNo"]'), ro = await page.$eval('[name="gnNo"]', (e) => e.readOnly);
-    expect(no === "201" && ro, `number ${no} readonly ${ro}`);
-    const logged = await page.evaluate(() => DB.audit.some((x) => /GN numbers uploaded/.test(x.action))); expect(logged, "upload not logged");
-    return `${st} numbers applied; 1 unmatched and 1 invalid row reported; form shows GN ${no} read-only`;
+test("TC-66", "Location", "Master data upload is validated before it replaces a district", "Location rule 7, SOP-01 Pt 02",
+  "Errors, duplicates and changes reported; report downloadable; apply fills GND numbers; form shows them read-only; logged", async (page, h) => {
+    const rows = await page.evaluate(() => { const v = LOC.rows.filter((r) => r[0] === "Vavuniya").map((r, i) => [r[0], r[1], r[2], i < 10 ? String(201 + i) : "", r[4]]);
+      v.push(v[0].slice()); v.push(["Vavuniya", "Vavuniya South", "No Code GND", "", ""]); v.push(["Galle", "Galle", "X", "", "GAL01"]); v.push(["Vavuniya", "Vavuniya", "Another GND", "", v[1][4]]); v.push(["Vavuniya", "Vavuniya", "New GND", "777", "VAU50"]);
+      v[3][2] = v[3][2] + " Renamed"; v[4][3] = "bad#no"; return [["District", "DS Division", "GND Name", "GND Number", "SARP Code"]].concat(v); });
+    const b64 = await page.evaluate(async (r) => { const b = xlsx([{ name: "Master", rows: r }]); const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; buf.forEach((x) => (s += String.fromCharCode(x))); return btoa(s); }, rows);
+    const f = path.join(OUT, "vav_master.xlsx"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
+    await h.role("AD"); await h.nav("settings"); await page.setInputFiles("#locUp", f); await page.waitForTimeout(400);
+    const prev = await page.textContent(".modal");
+    expect(/Missing SARP Code/.test(prev) && /not a programme district/.test(prev) && /one code, two GNDs/.test(prev) && /Same row repeated/.test(prev) && /bad#no/.test(prev), "preview " + prev.slice(0, 300));
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#locRep")]); const rp = path.join(OUT, "loc_report.xlsx"); await dl.saveAs(rp);
+    const sheets = await page.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return (await readXlsx(u.buffer)).map((x) => x.name + ":" + (x.rows.length - 1)); }, fs.readFileSync(rp).toString("base64"));
+    await h.ok(); expect(/Tick the box/.test(await h.toast()), "applied with errors unticked"); await page.check("#locSkip"); await h.ok(); await page.click("#keyBtn"); await page.waitForTimeout(700);
+    const st = await page.evaluate(() => ({ n: LOC.rows.filter((r) => r[0] === "Vavuniya").length, no: LOC.rows.filter((r) => r[0] === "Vavuniya" && r[3]).length, renamed: LOC.rows.some((r) => /Renamed$/.test(r[2])), added: !!LOC_BY.get("VAU50"), kur: LOC.rows.filter((r) => r[0] === "Kurunegala").length }));
+    expect(st.n === 50 && st.no === 10 && st.renamed && st.added && st.kur === 1035, JSON.stringify(st));
+    await h.role("FO"); await h.nav("register"); await page.selectOption('[name="district"]', "VAV"); await page.selectOption('[name="ds"]', await page.evaluate(() => LOC.rows.find((r) => r[0] === "Vavuniya")[1]));
+    await page.selectOption('[name="gn"]', await page.evaluate(() => LOC.rows.find((r) => r[0] === "Vavuniya")[4])); const no = await page.inputValue('[name="gnNo"]'), ro = await page.$eval('[name="gnNo"]', (e) => e.readOnly);
+    expect(no === "201" && ro, `number ${no} ro ${ro}`);
+    const logged = await page.evaluate(() => DB.audit.some((x) => /Location master data uploaded/.test(x.action))); expect(logged, "not logged");
+    return `Report sheets ${sheets.join(", ")}; Vavuniya now ${st.n} GNDs, ${st.no} numbers; other districts untouched; form shows GND ${no} read-only`;
   });
 test("TC-67", "SOP-01 changes", "Applicants list: compact columns and every filter alone or together", "SOP-01 changes Pt 05",
   "Columns ID, Name, District, Business, Status, Registration date; filters narrow independently and combine", async (page, h) => {
@@ -808,6 +822,35 @@ test("TC-75", "SOP-01 changes", "Financials Finalised is a required step before 
     await h.act("Finalise financials"); await h.ok(); expect((await h.status(id)) === "FNF", "not finalised");
     await h.act("Reopen financials"); expect((await h.status(id)) === "PIP", "not reopened");
     return "Check listed; Financials Finalised; reopen returns to Project Assigned (proposal in progress)";
+  });
+
+test("TC-76", "Location", "One mapping check rejects inconsistent locations (same check for forms, imports and server)", "Location rule 6",
+  "Wrong DS, wrong GND for the code, unknown code and wrong GND number refused; a correct combination passes", async (page, h) => {
+    const r = await page.evaluate(() => { const g = LOC.rows.find((x) => x[0] === "Vavuniya" && x[1] === "Vavuniya South"), k = LOC.rows.find((x) => x[0] === "Kurunegala");
+      return [validateLocation({ district: "VAV", ds: g[1], gn: g[2], sarpCode: g[4] }), validateLocation({ district: "VAV", ds: "Maho", gn: g[2], sarpCode: g[4] }), validateLocation({ district: "VAV", ds: g[1], gn: g[2], sarpCode: k[4] }),
+        validateLocation({ district: "VAV", ds: g[1], gn: g[2], sarpCode: "VAU999" }), validateLocation({ district: "", ds: "", gn: "", sarpCode: "" })].map((e) => e.length); });
+    expect(r[0] === 0 && r.slice(1).every((n) => n > 0), r.join());
+    return "Correct combination: 0 errors; mismatches: " + r.slice(1).join(", ") + " errors";
+  });
+test("TC-77", "Location", "Built-in master data from the six district files", "Location rule 7",
+  "1,608 GNDs, 61 DS divisions, SARP codes unique; duplicate codes resolve to the code kept", async (page, h) => {
+    const r = await page.evaluate(() => ({ n: LOC.rows.length, ds: new Set(LOC.rows.map((x) => x[0] + x[1])).size, uniq: new Set(LOC.rows.map((x) => x[4])).size, al: Object.keys(LOC.aliases).length, alias: gndByCode("KUR1015") && gndByCode("KUR1015")[4], per: DISTRICTS.map((d) => d.code + " " + LOC.rows.filter((x) => x[0] === d.name).length).join(", ") }));
+    expect(r.n === 1608 && r.ds === 61 && r.uniq === 1608 && r.al === 35 && r.alias === "KUR142", JSON.stringify(r));
+    return `${r.n} GNDs, ${r.ds} DS, ${r.al} aliases (KUR1015 → ${r.alias}); ${r.per}`;
+  });
+test("TC-78", "Location", "Imported record with a location not on the master data must be fixed before completion", "Location rule 6, FR-REG-018",
+  "Arrives as Draft with the problem shown; completion blocked until the location is chosen", async (page, h) => {
+    const bk = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../capture-form/out/folder_backup.json"), "utf8"));
+    const rec = bk.records.find((r) => +r.dob.slice(0, 4) >= 1995); rec.district = "Vavuniya"; rec.ds = "Vavuniya South"; rec.gnName = "Not A Real GND"; delete rec.sarpCode;
+    const f = path.join(OUT, "capture_badloc.json"); fs.writeFileSync(f, JSON.stringify({ ...bk, records: [rec] }));
+    await h.role("AD"); await h.nav("import"); await page.setInputFiles("#impFile", f); await page.waitForTimeout(300);
+    expect(/Location not on the master data/.test(await page.textContent("#impPreview")), "not flagged in preview");
+    await page.click("#impGo"); await page.click("#keyBtn"); await page.waitForTimeout(700); const id = await page.evaluate(() => DB.apps[DB.apps.length - 1].rec);
+    await h.role("FO"); await h.open(id); await h.act("Complete registration"); expect(/Choose the location/.test(await page.textContent(".modal")), "problem not shown");
+    await page.selectOption("#eLoc [name=gn]", ""); await h.ok(); expect(/GND name is required/.test(await h.toast()) && (await h.status(id)) === "DRF", "completed without location");
+    await page.selectOption("#eLoc [name=gn]", { index: 1 }); await h.ok(); const a = await h.app(id);
+    expect(a.status !== "DRF" && /^VAU\d+$/.test(a.sarpCode) && !a.locIssue, "status " + a.status + " " + a.sarpCode);
+    return `Flagged at import; completed with ${a.sarpCode} (status ${a.status})`;
   });
 (async () => {
   const only = process.argv[2] ? process.argv[2].split(",") : null;

@@ -28,9 +28,9 @@ await p.click('nav button[data-tab=list]');await p.click('[data-edit]');ok('Edit
 await p.click('#cancelEdit');
 // GN number from an official list is shown read-only
 await p.click('nav button[data-tab=setup]');await p.setInputFiles('#gnFile',OUT+'gn_list.xlsx');await p.waitForTimeout(500);await p.click('nav button[data-tab=form]');
-await p.selectOption('[name=district]','Vavuniya');await p.selectOption('[name=ds]','Vavuniya South');await p.selectOption('[name=gn]','214|Nedunkulam');
-ok('GN name selection shows its official number read-only',(await p.inputValue('[name=gnNumber]'))==='214'&&await p.$eval('[name=gnNumber]',e=>e.readOnly)&&(await p.textContent('#gnNoHint')).includes('Official'));
-await p.selectOption('[name=district]','Mannar');await p.selectOption('[name=ds]','Madhu');await p.selectOption('[name=gn]','|Periyapandivirichchan');
+await p.selectOption('[name=district]','Vavuniya');await p.selectOption('[name=ds]','Vavuniya South');await p.selectOption('[name=gn]','VAU01');
+ok('GN name selection shows its official number read-only',(await p.inputValue('[name=gnNumber]'))==='214'&&await p.$eval('[name=gnNumber]',e=>e.readOnly)&&(await p.textContent('#gnNoHint')).includes('master data'));
+await p.selectOption('[name=district]','Mannar');await p.selectOption('[name=ds]','Madhu');await p.selectOption('[name=gn]','MAN11');
 ok('GN without an official number stays editable',!(await p.$eval('[name=gnNumber]',e=>e.readOnly)));
 // Excel columns
 await p.click('nav button[data-tab=export]');const [d]=await Promise.all([p.waitForEvent('download'),p.click('#expXlsx')]);await d.saveAs(OUT+'t8.xlsx');

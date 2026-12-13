@@ -10,7 +10,7 @@ def num(v):
 def norm_mob(m):
     m=m.replace(' ','')
     return m
-M=[('regDate','Registration date'),('regLoc','Registration location (DS division)'),('district','District'),('ds','DS division'),('gnName','GN name'),('gnNo','GN number'),('name','Full name (as on NIC)'),('nic','NIC number'),('dob','Date of birth'),('gender','Gender'),('lang','Preferred language'),('edu','Education qualification'),('mobile','Mobile number'),('whatsapp','WhatsApp number'),('email','Email'),('address','Permanent address'),('business','Proposed agribusiness'),('category','Business category'),('type','Type of business'),('bizReg','Business registered'),('bizRegNo','Business registration number'),('bizRegAuth','Registering authority'),('landExtent','Land extent (acres)'),('expYears','Related experience (years)'),('expText','Related experience'),('exName','Existing business name'),('exBrand','Brand name'),('exInvest','Existing investment (LKR)'),('exTurnover','Annual turnover (LKR)'),('exProfit','Annual net profit (LKR)'),('exYears','Years in operation'),('exProfitable','Profitable'),('finTotal','Plan: total investment (LKR)'),('finOwn','Plan: own contribution (LKR)'),('finLoan','Plan: bank loan (LKR)'),('finSarp','Plan: SARP contribution (LKR)'),('resExText','Existing resources (description)'),('resRqText','Required resources (description)'),('consent','Data-use consent signed'),('consentRef','Consent form ref'),('remarks','Remarks')]
+M=[('regDate','Registration date'),('regLoc','Registration location (DS division)'),('district','District'),('ds','DS division'),('gnName','GND name'),('sarpCode','SARP code'),('gnNo','GND number'),('name','Full name (as on NIC)'),('nic','NIC number'),('dob','Date of birth'),('gender','Gender'),('lang','Preferred language'),('edu','Education qualification'),('mobile','Mobile number'),('whatsapp','WhatsApp number'),('email','Email'),('address','Permanent address'),('business','Proposed agribusiness'),('category','Business category'),('type','Type of business'),('bizReg','Business registered'),('bizRegNo','Business registration number'),('bizRegAuth','Registering authority'),('landExtent','Land extent (acres)'),('expYears','Related experience (years)'),('expText','Related experience'),('exName','Existing business name'),('exBrand','Brand name'),('exInvest','Existing investment (LKR)'),('exTurnover','Annual turnover (LKR)'),('exProfit','Annual net profit (LKR)'),('exYears','Years in operation'),('exProfitable','Profitable'),('finTotal','Plan: total investment (LKR)'),('finOwn','Plan: own contribution (LKR)'),('finLoan','Plan: bank loan (LKR)'),('finSarp','Plan: SARP contribution (LKR)'),('resExText','Existing resources (description)'),('resRqText','Required resources (description)'),('consent','Data-use consent signed'),('consentRef','Consent form ref'),('remarks','Remarks')]
 NUM={'landExtent','expYears','exInvest','exTurnover','exProfit','exYears','finTotal','finOwn','finLoan','finSarp'}
 assert len(rows)==85, len(rows)
 for i,(r,x) in enumerate(zip(recs,rows)):
@@ -28,8 +28,8 @@ for i,(r,x) in enumerate(zip(recs,rows)):
             if isinstance(exp,(int,float)) and isinstance(got,(int,float)) and abs(exp-got)<1e-9: continue
             out['mismatch'].append((ref,col,repr(exp),repr(got)))
     # from-list flags
-    exp_ds = r['dsMode']=='list'; exp_gn = r['gnMode']=='list' and r['dsMode']=='list'; exp_cat=r['catMode']=='list'
-    for col,e in [('DS from audit list',exp_ds),('GN from audit list',exp_gn),('Category from list',exp_cat)]:
+    exp_ds = True; exp_gn = True; exp_cat=r['catMode']=='list'
+    for col,e in [('DS from master data',exp_ds),('GND from master data',exp_gn),('Category from list',exp_cat)]:
         out['checked']+=1
         if x[col]!=('Yes' if e else 'No'): out['mismatch'].append((ref,col,e,x[col]))
     out['checked']+=2

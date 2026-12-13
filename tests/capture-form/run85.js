@@ -16,9 +16,7 @@ await p.click('nav button[data-tab=form]');
 const sel=async(n,v)=>p.selectOption(`[name=${n}]`,v);
 const fillRec=async(r)=>{
   await sel('district',r.district);
-  if(r.dsMode==='other'){await sel('ds','__other__');await p.fill('[name=dsOther]',r.ds);}else await sel('ds',r.ds);
-  if(r.gnMode==='other'){ if(r.dsMode!=='other') await sel('gn','__other__'); await p.fill('[name=gnNoManual]',r.gnNo);await p.fill('[name=gnNameManual]',r.gnName);}
-  else await sel('gn','|'+r.gnName);
+  await sel('ds',r.ds);await sel('gn',r.sarpCode);if(r.gnNo)await p.fill('[name=gnNumber]',r.gnNo);
   for(const k of ['name','nic','address','business','mobile','whatsapp','email','landExtent','expYears','expText','finTotal','finOwn','finLoan','finSarp','resExText','resRqText','consentRef','remarks']) await p.fill(`[name=${k}]`,r[k]||'');
   await p.fill('[name=dob]',r.dob);
   for(const k of ['gender','lang','edu','type','bizReg']) await sel(k,r[k]||'');

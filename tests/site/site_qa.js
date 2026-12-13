@@ -31,7 +31,7 @@ const prev=await p.textContent('#impPreview');ok('S-14','End to end','Demo impor
 const before=await p.evaluate(()=>DB.apps.length);await p.click('#impGo');await p.click('#keyBtn');await p.waitForTimeout(800);
 const imp=await p.evaluate(n=>DB.apps.slice(n),before);ok('S-15','End to end','Captured applicants arrive in the system with capture refs W1-001..003',imp.length===3&&imp.map(a=>a.captureRef).join()==='W1-001,W1-002,W1-003'&&imp.every(a=>a.gnNo==='214'),JSON.stringify(imp.map(a=>[a.captureRef,a.status,a.gnNo])));
 await p.selectOption('#roleSel','MG');await p.evaluate(id=>{ui.view='app';ui.app=id;ui.tab='overview';render();},imp[0].rec);const ov=await p.textContent('main');
-ok('S-16','End to end','Imported record shows capture reference, GN number, registration location and no consultancy answer',/W1-001/.test(ov)&&/214 – /.test(ov)&&/Vavuniya South \(DS division\)/.test(ov)&&!/consultancy/i.test(ov),ov.slice(0,300));
+ok('S-16','End to end','Imported record shows capture reference, GND number with SARP code, registration location and no consultancy answer',/W1-001/.test(ov)&&/214 · VAU\d+/.test(ov)&&/Vavuniya South \(DS division\)/.test(ov)&&!/consultancy/i.test(ov),ov.slice(0,300));
 ok('S-17','Quality','No JavaScript errors in the whole session',p.errs.length===0,p.errs.slice(0,3).join(';'));
 ok('S-18','Quality','No requests to outside websites (works offline, nothing leaks)',p.ext.length===0,p.ext.slice(0,3).join(','));
 // ---- mobile

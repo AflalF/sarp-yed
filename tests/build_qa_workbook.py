@@ -20,7 +20,7 @@ def lines(prefix, area, items):
     for i, (st, name, det) in enumerate(items, 1):
         rows.append((f"{prefix}-{i:02d}", area, name, st, det or None))
 lines("FB", "Form: fields, checks, backups", json.load(open(os.path.join(CF, "results2.json"))))
-for t, prefix, area in [("t3", "DL", "Form: dropdowns and audit list"), ("t5", "SU", "Form: session setup"), ("t6", "GN", "Form: manual GN number"), ("t7", "SP", "Form: summary and paper form")]:
+for t, prefix, area in [("t3", "DL", "Form: location master data and cascade"), ("t5", "SU", "Form: session setup"), ("t6", "GN", "Form: GND number and SARP code"), ("t7", "SP", "Form: summary and paper form")]:
     items = []
     for ln in open(os.path.join(CF, f"stdout_{t}.txt"), encoding="utf-8"):
         p = ln.rstrip("\n").split(" | ")
@@ -40,7 +40,7 @@ rs.freeze_panes = "A2"; rs.auto_filter.ref = f"A1:E{len(rows) + 1}"
 n = len(rows) + 1
 ws["A1"] = "SARP YED website: full QA results"; ws["A1"].font = Font(name="Arial", bold=True, size=14)
 ws["A2"] = (f"Run on {datetime.date.today():%d %B %Y} against commit {commit} of github.com/AflalF/sarp-yed, served from the same /sarp-yed/ path as GitHub Pages, "
-            "in Chromium (the engine of Chrome and Edge). Includes the SOP-01 Application Stage changes. Test data is fictional.")
+            "in Chromium (the engine of Chrome and Edge). Includes the SOP-01 Application Stage changes and the location master data (District → DS → GND → SARP code). Test data is fictional.")
 ws["A2"].font = base; ws["A2"].alignment = Alignment(wrap_text=True); ws.merge_cells("A2:D2"); ws.row_dimensions[2].height = 48
 ws.append([]); ws.append(["Area", "Tests", "Passed", "Failed"])
 for c in ws[4]: c.font = hdr; c.fill = fill
