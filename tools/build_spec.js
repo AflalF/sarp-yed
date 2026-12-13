@@ -9,7 +9,7 @@ const {
 const W = 9026; // A4 content width (DXA) with 1" margins
 const C = { forest: "1B5E20", green: "2E7D32", ink: "1C2B1E", muted: "5B6B5D", line: "C9D3C7", tint: "EEF6EB", grey: "F3F5F2", amber: "FFF3E2", blue: "EAF1FB", red: "FCECEC", purple: "F2EDF8" };
 const FONT = "Calibri";
-const DIR = __dirname;
+const DIR = path.join(__dirname, "assets");
 const IMG = (n) => fs.readFileSync(path.join(DIR, n));
 
 // ---------- text helpers ----------
@@ -77,7 +77,7 @@ const cover = [];
   cover.push(new Paragraph({ children: [new TextRun({ text: "SARP YED Management System", bold: true, size: 56, color: C.forest, font: FONT })], spacing: { after: 160 } }));
   cover.push(new Paragraph({ children: [new TextRun({ text: "Functional and Technical Specification", size: 36, color: C.ink, font: FONT })], spacing: { after: 120 } }));
   cover.push(new Paragraph({ children: [new TextRun({ text: "Workflow, functional requirements, data protection (PDPA), cyber security, architecture and capacity for 1,600 beneficiaries", size: 22, color: C.muted, font: FONT })], spacing: { after: 700 } }));
-  const kv = [["Programme", "Smallholder Agribusiness and Resilience Project (SARP): Youth Enterprise Development (YED)"], ["Prepared for", "Indo-Lanka Greenhouse and Agri Solutions (Pvt) Ltd, technical consultants to SARP"], ["Document version", "1.2, revised draft for review"], ["Date", "16 November 2026"], ["Classification", "Confidential: for the project team and appointed developers"]];
+  const kv = [["Programme", "Smallholder Agribusiness and Resilience Project (SARP): Youth Enterprise Development (YED)"], ["Prepared for", "Indo-Lanka Greenhouse and Agri Solutions (Pvt) Ltd, technical consultants to SARP"], ["Document version", "1.3, revised draft for review"], ["Date", "13 December 2026"], ["Classification", "Confidential: for the project team and appointed developers"]];
   const ws = [2400, W - 2400];
   cover.push(new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: ws, rows: kv.map((r) => new TableRow({ children: [cell(r[0], ws[0], { bold: true, fill: C.tint, size: 20 }), cell(r[1], ws[1], { size: 20 })] })) }));
   const ban = IMG("banner.png"); const bw = ban.readUInt32BE(16), bh = ban.readUInt32BE(20);
@@ -93,7 +93,7 @@ front.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextR
   const sub = (t) => front.push(new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(t)] }));
   const mk = (headers, rows, fr) => { const ws = fr.map((f) => Math.round(f * W)); ws[ws.length - 1] = W - ws.slice(0, -1).reduce((a, b) => a + b, 0); front.push(new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: ws, rows: [new TableRow({ tableHeader: true, children: headers.map((h, i) => cell(h, ws[i], { fill: C.forest, color: "FFFFFF", bold: true })) }), ...rows.map((r) => new TableRow({ children: r.map((c, i) => cell(c, ws[i])) }))] })); front.push(new Paragraph({ children: [], spacing: { after: 160 } })); };
   sub("Version history");
-  mk(["Version", "Date", "Description"], [["1.0", "15 November 2026", "First full specification. Built from the SARP YED process deck (v2, 20 slides) and the System Capacity Analysis deck, rescaled from 600 to 1,600 beneficiaries, with PDPA and cyber security requirements added."], ["1.1", "15 November 2026", "Revised after review: document deadlines by stage gate; eligibility review instead of automatic ineligibility; separate authority to record SARP Committee decisions; AI payload allow-list, single zero-retention rule and payload test; phishing-resistant MFA (WebAuthn/FIDO2); isolated recovery environment; clarification handling after freelancer access ends; storage total 950 GB; 24-week plan with go-live week; one security release criterion; decision deadlines."], ["1.2", "16 November 2026", "Registration form changes requested by Indo-Lanka (points 01–11): six programme districts with dependent DS and approved GN lists (GN now mandatory); age shown read-only; gender entered manually; business registration; optional proposed financial plan and resource tables; education, land, experience and all existing-business fields made optional; the AI question removed from registration and replaced by a separate Indo-Lanka consultancy consent; import of pre-registration capture data (FR-REG-013 to FR-REG-018); decisions 15 and 16 added; free-text descriptions added to both resource tables; DS/GN audit list (17 November 2026) adopted, with Other (type) on every list; 13 business categories confirmed."]], [0.12, 0.2, 0.68]);
+  mk(["Version", "Date", "Description"], [["1.0", "15 November 2026", "First full specification. Built from the SARP YED process deck (v2, 20 slides) and the System Capacity Analysis deck, rescaled from 600 to 1,600 beneficiaries, with PDPA and cyber security requirements added."], ["1.1", "15 November 2026", "Revised after review: document deadlines by stage gate; eligibility review instead of automatic ineligibility; separate authority to record SARP Committee decisions; AI payload allow-list, single zero-retention rule and payload test; phishing-resistant MFA (WebAuthn/FIDO2); isolated recovery environment; clarification handling after freelancer access ends; storage total 950 GB; 24-week plan with go-live week; one security release criterion; decision deadlines."], ["1.2", "16 November 2026", "Registration form changes requested by Indo-Lanka (points 01–11): six programme districts with dependent DS and approved GN lists (GN now mandatory); age shown read-only; gender entered manually; business registration; optional proposed financial plan and resource tables; education, land, experience and all existing-business fields made optional; the AI question removed from registration and replaced by a separate Indo-Lanka consultancy consent; import of pre-registration capture data (FR-REG-013 to FR-REG-018); decisions 15 and 16 added; free-text descriptions added to both resource tables; DS/GN audit list (17 November 2026) adopted, with Other (type) on every list; 13 business categories confirmed."], ["1.3", "13 December 2026", "SOP-01 Application Stage changes (Points 01–07): predefined searchable resource items with Other (specify); linked District, DS and GN lists with uploaded official GN numbers shown automatically; Indo-Lanka consultancy consent temporarily removed; WhatsApp and email optional; actual registration date and DS-based registration location captured; Applicants List filters and one continuous action-driven status; Applicant Summary Report (17 fields) with Senior Team verification; new Ministry Official role recording Screened, Physically Verified and Cleared for Proposal with Ministry remarks; only cleared applicants go on to SOP-02 (Sections 3.2, 4.2–4.4, 5.2, 5.2.1, 5.7, 7.2)."]], [0.12, 0.2, 0.68]);
   sub("Review and approval");
   mk(["Role", "Organisation", "Name", "Signature", "Date"], [["Prepared by", "", "", "", ""], ["Reviewed by", "Indo-Lanka Greenhouse and Agri Solutions", "", "", ""], ["Approved by", "SARP Project Management Unit", "", "", ""], ["Data protection review", "Data Protection Officer (controller)", "", "", ""]], [0.2, 0.32, 0.18, 0.15, 0.15]);
   sub("Source documents");
@@ -168,6 +168,7 @@ TBL(["Item", "Earlier figure", "This specification", "Effect"], [
   ["Document storage", "100 GB", "**250 GB** recommended", "See Section 11.2"],
   ["Backup storage", "250 GB", "**500 GB** recommended, off-site", "See Section 11.5"],
   ["Interview data", "Basic interview fields", "Full form A–F, site visit, scorecard", "From the revised process deck"],
+  ["Application stage (SOP-01)", "Registration then interview", "**Senior Team verification and three Ministry milestones** before SOP-02", "Applicant Summary Report, Ministry Official role, one continuous status (Section 5.2.1)"],
 ], [0.18, 0.24, 0.22, 0.36]);
 
 // =====================================================================
@@ -224,12 +225,13 @@ NOTE("Five senior staff will hold several roles each. The system allows one pers
 H2("3.2  Role definitions");
 TBL(["Role", "Code", "Responsibilities"], [
   ["Field Officer", "FO", "Community outreach, registration (SOP 01), uploading early documents, site verification visits (SOP 02 part D). Sees only applicants in assigned districts."],
-  ["Senior Team", "ST", "Interview scheduling, interviews and scoring as a panel member, shortlisting decision, freelancer assignment."],
+  ["Senior Team", "ST", "Reviews the filtered Applicant Summary Report and ticks Senior Team Verified (individually or in a batch), which releases records to the Ministry; follows up Ministry remarks. Interview scheduling, interviews and scoring as a panel member, shortlisting decision, freelancer assignment."],
   ["Freelancer", "FL", "Prepares Sections 2–10 for assigned applicants only, uploads documents, responds to corrections."],
   ["Reviewer (QA)", "RV", "Verifies documents and proposal quality (SOP 04); returns for correction or releases for approval."],
   ["Management", "MG", "Approves or returns applications (Step 8); views all dashboards; authorises personal data exports."],
   ["SARP Liaison", "SL", "Records submission to SARP and SARP review stages and decisions when officials do not record them directly."],
   ["Government Official", "GO", "Line agency or district / provincial officer. Views submitted applications in their scope and records the outcome and comments of their own review stage only. Cannot record the SARP Project Committee decision."],
+  ["Ministry Official", "MIN", "Authorised Ministry of Agriculture (SARP) official. Sees only Senior Team Verified applicants within the assigned scope, in the same Applicant Summary Report used by the Senior Team. Records the three SOP-01 milestones (Screened, Physically Verified, Cleared for Proposal) with Ministry remarks, or On Hold / Rejected with a reason; prints or exports the report to PDF or Excel at any time. Cannot change applicant data."],
   ["SARP PMU Officer", "PMU", "Officer designated by the SARP PMU to record SARP Project Committee decisions and clarification requests, with committee evidence (FR-APP-011). Views all submitted applications."],
   ["System Administrator", "AD", "Users, roles, master data, configuration, templates, technical operations. No routine access to applicant content."],
   ["Data Protection Officer", "DPO", "Consent register, data subject requests, retention runs, breach register. Role flag held by a named manager."],
@@ -258,12 +260,14 @@ TBL(["Function", "FO", "ST", "FL", "RV", "MG", "SL", "GO", "PMU", "AD", "DPO"], 
   ["Consent register, data subject requests", "—", "—", "—", "—", "V", "—", "—", "—", "—", "C"],
 ], [0.2, 0.08, 0.07, 0.07, 0.08, 0.09, 0.08, 0.07, 0.08, 0.07, 0.11], { size: 15, boldFirst: true });
 P("* Assigned applicants only.  ** Submitted applications within the official's agency or district scope only. PMU = SARP PMU Officer.", { run: { size: 18, italics: true, color: C.muted } });
+P("SOP-01 additions (v1.3): Applicant Summary Report: FO, ST, MG view; ST ticks Senior Team Verified (A); Ministry Official (MIN) views Senior Team Verified records only, records Screened, Physically Verified and Cleared for Proposal (A) with remarks, and prints or exports the report within scope without further authorisation from Indo-Lanka. MIN has no other access.");
 H2("3.4  Data-scope rules");
 REQ([
   ["FR-UM-010", "Field Officers see only applicants in the districts assigned to their user profile.", M],
   ["FR-UM-011", "Freelancers see only applicants assigned to them, from assignment until the record is locked; afterwards read-only for 30 days, then no access. Access is restored only when the Senior Team gives them a correction task (FR-APP-008).", M],
   ["FR-UM-012", "Government Officials see only applications with status Submitted to SARP or later, within their agency and district scope, and can record only their own agency's review stage. Only the SARP PMU Officer (or the SARP Liaison with evidence and Management confirmation) can record a Project Committee decision.", M],
   ["FR-UM-013", "System Administrators cannot open applicant content in the normal user interface. Emergency access needs a second approver (Management) and is logged as a break-glass event.", M],
+  ["FR-UM-015", "Ministry Officials see only applicants ticked Senior Team Verified, within the districts assigned to their profile. An unverified applicant stays visible to Indo-Lanka users for internal review but is never released to the Ministry.", M],
   ["FR-UM-014", "Scope checks are enforced on the server for every request (user interface, API, export and file download), not only by hiding menu items.", M],
 ]);
 
@@ -278,11 +282,14 @@ FIG("dg/flow_pictorial.png", 9.6, "Figure 1: Process flow at a glance, outreach 
 body.push("__LS_END__");
 P("Figure 2 is the detailed flowchart the system implements, including decision points and return loops. Solid arrows show the main path; dashed arrows show return loops.");
 FIG("dg/flow.png", 6.3, "Figure 2: Detailed workflow with decisions and return loops");
+NOTE("Since v1.3 (SOP-01 changes), a registered applicant goes through Senior Team verification and three Ministry milestones (Screened, Physically Verified, Cleared for Proposal) before Step 3. Only Cleared for Proposal applicants are interviewed. Figure 2b in Section 5.2.1 shows this sequence; Figures 1 and 2 show the steps that follow unchanged.", C.amber, "v1.3");
 H2("4.2  Step-by-step workflow");
 TBL(["Step", "SOP", "Actor", "What happens", "System action", "Status after"], [
   ["1", "01", "Field Officer", "Awareness meeting; interested youth identified; registration started", "Opens new record; district limited to user scope", "Draft"],
   ["2", "01", "Field Officer", "Section 1 details captured; consent signed and uploaded", "Validates fields, age, NIC uniqueness, district quota; issues beneficiary ID", "Registered, or Eligibility review if a check fails"],
-  ["3a", "02", "Senior Team", "Interview pack reviewed; date, venue and panel set", "Prints pack from SOP 01 data; SMS reminder to applicant", "Interview scheduled"],
+  ["2a", "01", "Senior Team", "Applicant Summary Report filtered, reviewed and ticked (one by one or in a batch)", "Records verifying officer and date; releases the record to the Ministry", "Senior Team Verified"],
+  ["2b", "01", "Ministry officials", "Screening, physical visit and clearance for proposal", "Records officer, date and Ministry remarks; status updates automatically; reason required for Rejected", "Screened, Physically Verified, Cleared for Proposal (or On Hold / Rejected)"],
+  ["3a", "02", "Senior Team", "Interview pack reviewed; date, venue and panel set (Cleared for Proposal applicants only)", "Prints pack from SOP 01 data; SMS reminder to applicant", "Interview scheduled"],
   ["3b", "02", "Panel, Field Officer", "Interview held (form A–F); site visit done", "Captures form, GPS, photos; checks completeness", "Interviewed"],
   ["3c", "02", "Panel", "Each member scores; chair records decision", "Calculates weighted score and suggested band", "Shortlisted, On hold or Not shortlisted"],
   ["4", "03", "Senior Team", "Freelancer chosen; target date set", "Shows workload; notifies freelancer", "Assigned to freelancer"],
@@ -297,6 +304,12 @@ H2("4.3  Application status model");
 TBL(["Code", "Status", "SOP", "Meaning", "Who can edit the record"], [
   ["DRF", "Draft", "01", "Registration started, not yet saved as complete", "Field Officer"],
   ["REG", "Registered", "01", "Eligibility passed, beneficiary ID issued", "Field Officer"],
+  ["STV", "Senior Team Verified", "01", "Ticked in the Applicant Summary Report; released to the Ministry", "Senior Team (tick only)"],
+  ["SCR", "Screened", "01", "Ministry screening approved", "Ministry Official (decision only)"],
+  ["PHV", "Physically Verified", "01", "Ministry physical visit completed", "Ministry Official (decision only)"],
+  ["CFP", "Cleared for Proposal", "01", "Ministry permission for Indo-Lanka to start SOP-02", "Ministry Official (decision only)"],
+  ["OHD", "On hold (Ministry)", "01", "Ministry decision deferred at a milestone; resumes at the same milestone", "Ministry Official"],
+  ["REJ", "Rejected (Ministry)", "01", "Not approved at a milestone, reason recorded; reconsidered only by an authorised decision", "Ministry Official"],
   ["ELR", "Eligibility review", "01", "A check failed; Field Officer corrects data or Senior Team decides", "Field Officer (data), Senior Team (decision)"],
   ["INE", "Ineligible", "01", "Senior Team confirmed ineligibility with reason (closed; can be reopened on evidence)", "Senior Team + Management (reopen only)"],
   ["ISC", "Interview scheduled", "02", "Date, venue and panel set", "Senior Team"],
@@ -306,6 +319,7 @@ TBL(["Code", "Status", "SOP", "Meaning", "Who can edit the record"], [
   ["NSL", "Not shortlisted", "02", "Declined with reason (closed)", "Nobody"],
   ["ASG", "Assigned to freelancer", "03", "Freelancer and target date set", "Senior Team, Freelancer"],
   ["PIP", "Proposal in progress", "03", "Sections 2–10 being prepared", "Freelancer"],
+  ["FNF", "Financials Finalised", "03", "F1–F4 pass and the freelancer has finalised Sections 8–9 (can reopen until submitted)", "Freelancer"],
   ["UVR", "Under verification", "04", "Reviewer checking", "Reviewer"],
   ["RFC", "Returned for correction", "03", "Sent back by Reviewer, Management or SARP", "Freelancer"],
   ["PMA", "Pending management approval", "05", "Verified and waiting for approval", "Management"],
@@ -316,6 +330,15 @@ TBL(["Code", "Status", "SOP", "Meaning", "Who can edit the record"], [
   ["SRJ", "SARP rejected", "05", "Rejected with reason (closed)", "Nobody"],
   ["WDN", "Withdrawn", "Any", "Applicant not proceeding (closed)", "Nobody"],
 ], [0.08, 0.22, 0.07, 0.4, 0.23], { size: 16 });
+H3("Displayed status (one continuous status column)");
+P("Users see one continuous, action-driven status. Internal codes map to it as below; the internal step is shown as detail under the status. Status changes only when the responsible user completes the action, never by free-text edits.");
+TBL(["Displayed status", "Internal codes", "Set by"], [
+  ["1. Registered", "REG", "Field Officer completes registration"], ["2. Senior Team Verified", "STV", "Senior Team tick"], ["3. Screened", "SCR", "Ministry Official"], ["4. Physically Verified", "PHV", "Ministry Official"],
+  ["5. Cleared for Proposal", "CFP, ISC, INT, SHL", "Ministry Official; then SOP-02 interview steps"], ["6. Project Assigned", "ASG, PIP, RFC", "Senior Team assignment; freelancer work"], ["7. Financials Finalised", "FNF", "Freelancer"],
+  ["8. Report Done", "UVR, PMA", "Freelancer submits; Reviewer releases"], ["9. Report Approved", "AFS", "Management"], ["10. Submitted", "SUB, USR", "SARP Liaison; review stages"], ["11. Approved", "SAP", "SARP Project Committee decision"],
+  ["On Hold (exception)", "OHD, HLD", "Ministry Official or interview panel"], ["Rejected (exception, reason mandatory)", "REJ, INE, NSL, SRJ", "Ministry, Senior Team, panel or SARP Committee"], ["Draft / Eligibility review / Withdrawn", "DRF, ELR, WDN", "Before registration, or closed"],
+], [0.3, 0.25, 0.45], { size: 16 });
+NOTE("Terminology: \"Applicant Summary Report\" is the filtered registration list used for Senior Team verification and Ministry decisions. \"Report Done\" and \"Report Approved\" refer to the individual business project report prepared after clearance. \"Cleared for Proposal\" is the Ministry's permission to start SOP-02; the later \"Approved\" is the final approval milestone and never triggers initial project work.");
 H2("4.4  Status transition rules");
 P("The system must allow only the transitions below. Each transition writes a status history record (from, to, user, date and time, comment).");
 TBL(["From", "To", "Trigger", "By", "Pre-conditions checked by the system"], [
@@ -324,12 +347,18 @@ TBL(["From", "To", "Trigger", "By", "Pre-conditions checked by the system"], [
   ["ELR", "REG", "Correct and re-check", "FO", "Data-entry error corrected (e.g. wrong NIC or date of birth); all checks now pass; correction logged"],
   ["ELR", "INE", "Confirm ineligible", "ST", "Senior Team member reviews the evidence and confirms with reason; applicant told by SMS how to ask for a review"],
   ["INE", "ELR", "Reopen", "ST + MG", "New evidence or proven data error; reason recorded"],
-  ["REG, HLD", "ISC", "Schedule interview", "ST", "Date, time, venue; at least two panel members; panel members not related to applicant (declaration)"],
+  ["REG", "STV", "Tick Senior Team Verified", "ST", "Record reviewed in the filtered Applicant Summary Report; verifying officer and date recorded; individual or batch"],
+  ["STV / SCR / PHV", "SCR / PHV / CFP", "Record Ministry milestone", "MIN", "Milestones in order (screening, physical visit, clearance); officer and date recorded; Ministry remarks optional"],
+  ["STV, SCR, PHV", "OHD / REJ", "Hold or reject at a milestone", "MIN", "Rejected needs a short reason in Ministry remarks; remarks kept as history"],
+  ["OHD", "SCR / PHV / CFP", "Resume", "MIN", "Decision recorded for the held milestone"],
+  ["REJ", "STV / SCR / PHV", "Reconsider", "MIN", "Valid authorised decision with reason; returns to the milestone where the rejection was made"],
+  ["CFP, HLD", "ISC", "Schedule interview", "ST", "Cleared for Proposal by the Ministry; date, time, venue; at least two panel members; panel members not related to applicant (declaration)"],
   ["ISC", "INT", "Save interview form", "Panel", "Sections A–F complete; site visit done or waived with reason"],
   ["INT", "SHL / HLD / NSL", "Record decision", "Panel chair", "All panel members have submitted scores; override of suggested band needs a written reason; Shortlisted only when items due by gate G2 are uploaded (land document, site photos)"],
   ["SHL", "ASG", "Assign freelancer", "ST", "Freelancer active; open assignments below the configured cap"],
   ["ASG", "PIP", "Freelancer starts work", "System", "First save by the freelancer"],
-  ["PIP, RFC", "UVR", "Submit for verification", "FL", "Sections 2–10 confirmed; funding check passed; every applicable checklist item due by gate G3 uploaded (Section 6.7)"],
+  ["ASG, PIP, RFC", "FNF", "Finalise financials", "FL", "Funding check F1–F4 passes; Sections 8–9 locked until reopened (FNF → PIP)"],
+  ["FNF, RFC", "UVR", "Submit for verification", "FL", "Financials finalised; Sections 2–10 confirmed; funding check passed; every applicable checklist item due by gate G3 uploaded (Section 6.7)"],
   ["UVR", "RFC", "Return", "RV", "Comment mandatory, linked to section or document"],
   ["UVR", "PMA", "Release", "RV", "Every applicable checklist item Verified (gate G4), including bank account confirmation and signed declaration; required Section 10 recommendations Received"],
   ["PMA", "AFS", "Approve", "MG", "Pre-approval checks pass; approver did not prepare, verify or solely interview this application; bank details verified; confirmed with WebAuthn step-up"],
@@ -379,7 +408,7 @@ REQ([
   ["FR-REG-004", "Duplicate warning when name + date of birth or mobile number match an existing record; Field Officer must confirm or cancel.", M],
   ["FR-REG-005", "District quota counter shown on the form; when the quota is reached, completion needs a Management override with reason.", M],
   ["FR-REG-006", "Existing business section appears only when Type of business = Scale-up. All its fields, including brand name, are optional.", M],
-  ["FR-REG-007", "Consent: the Field Officer records two separate answers. (1) Data-use consent, mandatory: the applicant has signed the paper data-use consent form (version shown); the form is uploaded; no personal information is saved without it. (2) Indo-Lanka consultancy consent: Yes / No to proposal drafting and related consultancy services by Indo-Lanka Greenhouse and Agri Solutions (Pvt) Ltd. An answer is required, No does not block registration, and No is never treated as consent to services. The registration form carries no wording about AI. Both answers are stored and exported separately.", M],
+  ["FR-REG-007", "Consent: the paper data-use consent stays mandatory: the applicant has signed the data-use consent form (version shown); the form is uploaded; no personal information is saved without it. The Indo-Lanka consultancy consent question is temporarily removed (SOP-01 changes, Point 03): it is not asked, not required and not exported. Earlier answers stay on file. The registration form carries no wording about AI.", M],
   ["FR-REG-008", "SMS to the applicant on registration with the beneficiary ID and next steps, in the preferred language.", M],
   ["FR-REG-009", "Forms auto-save every 60 seconds and on field exit, to protect data on weak connections.", S],
   ["FR-REG-010", "Field labels and the consent form are available in Sinhala, Tamil and English.", S],
@@ -390,6 +419,10 @@ REQ([
   ["FR-REG-015", "Business registration: Yes / No; if Yes, registration number and registering authority are shown (optional; a warning if the number is missing).", M],
   ["FR-REG-016", "Proposed financial plan (optional): total investment, own contribution, bank loan and SARP contribution in LKR. The form shows the sum of the three sources against the total and warns when they differ or when the SARP contribution exceeds the maximum grant. The figures are carried into SOP 03 as a starting point for Sections 8–9; they are not the approved financial model.", M],
   ["FR-REG-017", "Existing resources (item, quantity, unit, condition/status, remarks) and required resources (item, quantity, unit, estimated cost in LKR, priority, remarks): add-row tables with unlimited rows and row delete, each with a free-text description box (up to 1,500 characters) for resources the applicant describes in their own words; tables and descriptions are optional at registration; editable until the record is locked; shown in the interview pack and available to the freelancer in SOP 03.", M],
+  ["FR-REG-019", "Resource items (SOP-01 Pt 01): the item in both resource tables is chosen from a predefined, searchable item list (master data, each item with a default unit) instead of typed text. Other (specify) opens a box for the item. + Add row, row delete, quantity, unit, condition/status, estimated cost, priority and remarks stay as in FR-REG-017.", M],
+  ["FR-REG-020", "Official GN numbers (SOP-01 Pt 02): District → DS division → GN division name are linked lists from the verified GN data. Admin uploads official GN numbers (Excel or CSV: District, DS division, GN number, GN name), sees matched, changed, unmatched and invalid rows before applying, and can edit one GN at a time. Choosing a GN name shows its official number automatically and read-only; where none is on file the number can be typed. Optionally, blank GN numbers on existing records are filled on upload. Every change is logged.", M],
+  ["FR-REG-021", "Contact details (SOP-01 Pt 04): WhatsApp number (with Same as mobile) and email are optional fields with format checks.", M],
+  ["FR-REG-022", "Registration session (SOP-01 Pt 04): the actual Registration Date (not in the future) and Registration Location (chosen from the DS division list) are mandatory for each applicant. Many registrations may share a date and location. The Registration Date is separate from the system record-creation date-time, which is stored automatically.", M],
   ["FR-REG-018", "Import of pre-registration capture data (the offline capture form used before go-live): Admin imports the capture backup file. The import (a) maps every capture field to the Section 1 fields in the table below, including both resource tables, so nothing is re-entered; (b) keeps the temporary capture reference (for example L1-014) as a searchable field linked to the new beneficiary ID; (c) runs the same eligibility, NIC and duplicate checks as FR-REG-002 and FR-REG-004; (d) creates Draft records for any with a GN not on the approved list or other open points, for the Field Officer to complete; (e) produces an import log of created, held and rejected rows. Imported records keep the original capture date, capturer and consent answers. Password-protected backups are opened only inside the system and the files are deleted after a successful import.", M],
 ]);
 H3("Field specification: Section 1");
@@ -398,7 +431,9 @@ TBL(["Field", "Type", "Mandatory", "Validation and notes"], [
   ["Capture reference", "Text", "Imported only", "Temporary reference from pre-registration capture (FR-REG-018), kept for tracing"],
   ["District", "List", "Yes", "Anuradhapura, Vavuniya, Mannar, Puttalam, Kurunegala, Matale; limited to user scope"],
   ["DS division", "Dependent list + Other (type)", "Yes", "DS divisions on the audit list for the district; Other is typed and flagged for checking"],
-  ["GN division (number + name)", "Dependent list + Other (type)", "Yes (name)", "GN divisions on the audit list for the DS (FR-REG-013); GN number typed manually when the list has none (optional); Other: name required, number optional; flagged for checking"],
+  ["GN division (number + name)", "Dependent list + Other (type)", "Yes (name)", "GN divisions on the audit list for the DS (FR-REG-013); official GN number shown automatically and read-only when uploaded (FR-REG-020), otherwise typed (optional); Other: name required, number optional; flagged for checking"],
+  ["Registration date", "Date", "Yes", "Actual registration date; not in the future; separate from the system creation date (FR-REG-022)"],
+  ["Registration location", "List (DS divisions)", "Yes", "DS division where the registration took place (FR-REG-022)"],
   ["Agrarian Service Centre", "List", "No", "From master data"],
   ["Full name (as on NIC)", "Text (150)", "Yes", ""],
   ["NIC number", "Text", "Yes", "Old format (9 digits + V/X) or new (12 digits); unique across all records including closed ones"],
@@ -425,15 +460,42 @@ TBL(["Field", "Type", "Mandatory", "Validation and notes"], [
   ["Existing business: annual net profit (LKR)", "Currency", "No", "May be negative (loss)"],
   ["Existing business: years in operation; profitable (Y/N); products", "Mixed", "No", ""],
   ["Proposed financial plan: total investment, own contribution, bank loan, SARP contribution (LKR)", "Currency × 4", "No", "Non-negative; warnings in FR-REG-016"],
-  ["Existing resources", "Table, unlimited rows", "No", "Item, quantity, unit, condition/status, remarks (FR-REG-017)"],
+  ["Existing resources", "Table, unlimited rows", "No", "Item from the predefined list or Other (specify), quantity, unit, condition/status, remarks (FR-REG-017, FR-REG-019)"],
   ["Existing resources: description", "Text (1,500)", "No", "Free-text description in the applicant's own words"],
-  ["Required resources", "Table, unlimited rows", "No", "Item, quantity, unit, estimated cost (LKR, row total), priority (High / Medium / Low), remarks"],
+  ["Required resources", "Table, unlimited rows", "No", "Item from the predefined list or Other (specify), quantity, unit, estimated cost (LKR, row total), priority (High / Medium / Low), remarks"],
   ["Required resources: description", "Text (1,500)", "No", "Free-text description in the applicant's own words"],
   ["Data-use consent", "Yes/No + upload + version + form serial", "Yes", "Must be Yes (signed) before personal information is saved"],
-  ["Indo-Lanka consultancy consent", "Yes/No", "Yes (an answer)", "No permitted and does not block registration; never treated as consent to services (FR-REG-007)"],
+  ["Indo-Lanka consultancy consent", "—", "Not asked", "Temporarily removed in v1.3 (FR-REG-007)"],
   ["Original NIC seen; NIC copy collected", "Checkboxes", "No", "Warning if original NIC not seen"],
 ], [0.32, 0.15, 0.12, 0.41], { size: 16 });
 
+H2("5.2.1  SOP-01 approvals: Applicant Summary Report, Senior Team verification and Ministry clearance");
+P("Added in v1.3 from the SOP-01 Application Stage changes (Points 05–07). Figure 2b shows the sequence.");
+FIG("dg/flow_sop01.png", 6.3, "Figure 2b: SOP-01 approval sequence, registration to Ministry clearance");
+TBL(["Stage", "Action / approval gate", "Responsible"], [
+  ["01.1", "Register applicant; record registration date and location", "Indo-Lanka"], ["01.2", "Applicants List (compact dashboard, filters, status)", "Authorised users"],
+  ["01.3", "Filtered Applicant Summary Report: Senior Team Verified", "Indo-Lanka Senior Team"], ["01.4", "Ministry screening: Screened", "Ministry officials"],
+  ["01.5", "Ministry physical visit: Physically Verified", "Ministry officials"], ["01.6", "Ministry clearance: Cleared for Proposal", "Ministry officials"], ["01.7", "Release the Ministry-cleared beneficiary to SOP-02", "System"],
+], [0.1, 0.62, 0.28]);
+H3("Applicant Summary Report fields");
+TBL(["#", "Field", "#", "Field"], [
+  ["1", "System Code", "10", "DS Division"], ["2", "Serial Number", "11", "Agrarian Service Centre"], ["3", "Applicant Name", "12", "SARP Code (beneficiary ID)"], ["4", "Permanent Address", "13", "GN Division Name"],
+  ["5", "Business Category", "14", "GN Number"], ["6", "Mobile Number", "15", "Registration Date"], ["7", "NIC Number", "16", "Registration Location"], ["8", "Gender", "17", "Senior Team Verified (checkbox control)"], ["9", "District", "", ""],
+], [0.07, 0.43, 0.07, 0.43]);
+P("Fields 1–16 are applicant information; 17 is the verification control. The report also shows the Ministry decisions (Screened, Physically Verified, Cleared for Proposal), the status and the latest Ministry remarks.");
+H3("Requirements");
+REQ([
+  ["FR-SUM-001", "Applicants List: kept for authorised users within role and scope. Compact columns: Beneficiary ID, Name, District, Business, Status, Registration Date (the SOP column is replaced by Registration Date).", M],
+  ["FR-SUM-002", "Filters: District, DS Division, GN Division Name, GN Number, Registration Date (single date or range), Registration Location and Applicant Status. Each filter works alone or with others; an unselected filter means All.", M],
+  ["FR-SUM-003", "The Applicant Summary Report is generated only after the user applies the filters and presses Generate; changing a filter asks for the report to be generated again. The same report and filters serve the Senior Team and the Ministry; no applicant record is duplicated.", M],
+  ["FR-SUM-004", "Senior Team Verified: ticked only by authorised Indo-Lanka Senior Team members, individually or in a batch (tick all unverified shown, then save). The verifying officer and date are recorded; the status becomes Senior Team Verified.", M],
+  ["FR-SUM-005", "Only Senior Team Verified applicants are released to the Ministry report; unverified applicants stay visible internally.", M],
+  ["FR-SUM-006", "Ministry Officials record three sequential milestones per applicant: Screened, Physically Verified, Cleared for Proposal. Each records the officer and date and updates the status automatically. A milestone cannot be recorded before the previous one.", M],
+  ["FR-SUM-007", "A separate Ministry Remarks field at each milestone: optional for normal decisions, mandatory (short rejection reason) when Rejected / Not approved is chosen. On Hold and Rejected are exception statuses with the stage and reason recorded.", M],
+  ["FR-SUM-008", "Ministry remarks are kept as an audit history (officer name and date) and are visible to authorised Indo-Lanka Senior Team members for follow-up.", M],
+  ["FR-SUM-009", "After Senior Team verification, Ministry Officials can open the 17-field report at any time, apply all filters and print or export it to PDF or Excel without further authorisation from Indo-Lanka, within their role and scope. Every generation, print and export is logged.", M],
+  ["FR-SUM-010", "Only Cleared for Proposal applicants can be scheduled for the SOP-02 interview and project development. A Rejected applicant does not proceed until a valid authorised decision changes the eligibility.", M],
+]);
 H2("5.3  SOP 02: Interview and shortlisting (M3)");
 H3("Requirements");
 REQ([
@@ -542,7 +604,8 @@ REQ([
 
 H2("5.7  Dashboards and reports (M7)");
 TBL(["Report / view", "Content", "Audience"], [
-  ["Pipeline", "Count by status and SOP, by district; drill-down to list", "MG, ST, RV, SL"],
+  ["Applicant Summary Report", "17 fields with Senior Team verification and Ministry decisions, after filters are applied (Section 5.2.1)", "ST, MG, MIN (verified only)"],
+  ["Pipeline", "Count by the continuous status (Section 4.3), by district; drill-down to list", "MG, ST, RV, SL"],
   ["District quota", "Registered, shortlisted, submitted, approved against quota per district", "MG, ST"],
   ["Freelancer workload", "Open assignments, overdue, average turnaround, returns per freelancer", "MG, ST"],
   ["Turnaround", "Average and maximum days per stage against targets", "MG"],
@@ -556,7 +619,7 @@ TBL(["Report / view", "Content", "Audience"], [
 ], [0.22, 0.55, 0.23]);
 REQ([
   ["FR-RPT-001", "All reports filter by district, date range, status and business category, and export to Excel and PDF.", M],
-  ["FR-RPT-002", "Exports that contain personal data need Management or DPO approval, are watermarked with the user and date, and are logged.", M],
+  ["FR-RPT-002", "Exports that contain personal data need Management or DPO approval, are watermarked with the user and date, and are logged. Exception: the Applicant Summary Report is pre-authorised for the Senior Team and Ministry Officials within their scope (FR-SUM-009), and is still watermarked and logged.", M],
   ["FR-RPT-003", "Dashboard figures refresh at least every 15 minutes.", S],
 ]);
 
@@ -588,7 +651,8 @@ REQ([
 
 H2("5.10  Administration and master data (M9)");
 TBL(["Master data / setting", "Notes"], [
-  ["Districts, DS divisions, GN divisions, Agrarian Service Centres", "District code (3 letters) used in the beneficiary ID; quota per district"],
+  ["Districts, DS divisions, GN divisions, Agrarian Service Centres", "District code (3 letters) used in the beneficiary ID; quota per district; official GN numbers uploaded and maintained by Admin (FR-REG-020)"],
+  ["Resource item list", "Predefined items with default units for the resource tables (FR-REG-019)"],
   ["Youth age band", "Minimum and maximum age at registration date"],
   ["Business categories and sub-categories", "13 categories confirmed by Indo-Lanka (17 November 2026), listed in Section 5.2; linked to required Section 10 recommendations and document checklist items"],
   ["Document checklist", "Category, mandatory flag, condition (e.g. scale-up only), stage"],
@@ -719,11 +783,14 @@ TBL(["Entity", "Purpose", "Key attributes"], [
   ["DISTRICT", "District master and quota", "code (3 letters), name, quota, DS / GN / ASC child lists"],
   ["BENEFICIARY", "The person (Section 1 personal data)", "beneficiary ID, capture reference (if imported), NIC (encrypted + search hash), name, DOB, gender, language, contact details, address, district, DS and GN division (GN number + name)"],
   ["CONSENT", "Consent records", "version, type (data use / Indo-Lanka consultancy / AI where enabled), given or withdrawn, date, form document and serial"],
-  ["APPLICATION", "The workflow record; one per beneficiary", "application ID, beneficiary ID, current status, version, business details, assigned freelancer, dates per stage, lock flag"],
+  ["APPLICATION", "The workflow record; one per beneficiary", "application ID, beneficiary ID, registration date, registration location (DS), created at, current status, version, business details, assigned freelancer, dates per stage, lock flag"],
   ["INTERVIEW, INTERVIEW_SCORE, SITE_VISIT", "SOP 02 data", "schedule, panel, sections A–F answers, per-member scores and comments, total, decision, override reason; GPS, photos, water check"],
   ["RESOURCE_ITEM, REQUIREMENT_ITEM", "Existing and required resources: captured at registration (FR-REG-017) and updated at interview", "item, quantity, unit, condition/status, remarks; item, quantity, unit, estimated cost, priority, remarks; source (registration / interview). The two free-text descriptions are stored on APPLICATION"],
   ["REG_FIN_PLAN", "Proposed financial plan at registration", "total investment, own contribution, bank loan, SARP contribution"],
-  ["GN_DIVISION", "Approved eligible GN list", "district, DS division, GN number, GN name, effective from / to"],
+  ["GN_DIVISION", "Approved eligible GN list", "district, DS division, official GN number (uploaded, FR-REG-020), GN name, effective from / to, number uploaded by and at"],
+  ["RES_ITEM_MASTER", "Predefined resource item list", "item name, default unit, active flag"],
+  ["SENIOR_VERIFICATION", "Senior Team verification (one per application)", "verified flag, verifying officer, date, batch reference"],
+  ["MINISTRY_DECISION", "Ministry milestones and remarks history", "stage (screening / physical visit / clearance), decision (approved / on hold / rejected / reconsidered), remarks, officer, date"],
   ["ASSIGNMENT", "Freelancer assignments and correction tasks (history kept)", "freelancer, assigned by, type (proposal / SARP clarification), application version, dates, target date, end reason"],
   ["PROPOSAL_SECTION", "Sections 2–7 and 10 text", "section number, AI draft, final text, prompt template version, confirmed by, confirmed at"],
   ["FINANCIAL_MODEL, FIN_LINE", "Sections 8–9", "projection years, loan terms, calculated results; lines for investment, cost, revenue by year"],
@@ -765,7 +832,7 @@ H2("8.3  Lawful basis and consent");
 BL([
   "Proposed basis: processing is necessary for a public function of the controller (delivery of the SARP grant programme), supported by the applicant's written informed consent for collection. The controller's legal adviser confirms the final basis.",
   "Consent form in Sinhala, Tamil and English, explaining: who the controller is, purposes, what data is collected, who it is shared with (SARP, line agencies, Indo-Lanka as consultant where the applicant agrees), retention, rights and contact for the DPO.",
-  "From v1.2 the registration form asks no question about AI. The separate Indo-Lanka consultancy consent covers proposal drafting and consultancy services only; No does not affect eligibility. AI-assisted drafting stays switched off until the controller confirms its lawful basis, the applicant notice and the section 26 instrument (decision 10). If consent is chosen as that basis, it is asked separately at the proposal stage and refusal does not affect eligibility.",
+  "From v1.2 the registration form asks no question about AI. The Indo-Lanka consultancy consent question is temporarily removed (v1.3, FR-REG-007). AI-assisted drafting stays switched off until the controller confirms its lawful basis, the applicant notice and the section 26 instrument (decision 10). If consent is chosen as that basis, it is asked separately at the proposal stage and refusal does not affect eligibility.",
   "Consent withdrawal is recorded; processing that relies on it stops, while records needed for the programme's legal and audit duties are retained as the controller decides.",
 ]);
 H2("8.4  Privacy by design: principle to control");
@@ -1176,7 +1243,7 @@ TBL(["Prefix", "Area", "Section"], [
 const doc = new Document({
   creator: "Indo-Lanka Greenhouse and Agri Solutions (Pvt) Ltd",
   title: "SARP YED Management System: Functional and Technical Specification",
-  description: "Functional and technical specification v1.2",
+  description: "Functional and technical specification v1.3",
   features: { updateFields: true },
   styles: {
     default: { document: { run: { font: FONT, size: 21, color: C.ink } } },
@@ -1195,7 +1262,7 @@ const doc = new Document({
     ],
   },
   sections: (() => {
-    const hdr = () => ({ default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C.line, space: 4 } }, children: [new TextRun({ text: "SARP YED Management System  |  Functional and Technical Specification v1.2", size: 16, color: C.muted })] })] }) });
+    const hdr = () => ({ default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C.line, space: 4 } }, children: [new TextRun({ text: "SARP YED Management System  |  Functional and Technical Specification v1.3", size: 16, color: C.muted })] })] }) });
     const ftr = (w) => ({ default: new Footer({ children: [new Paragraph({ tabStops: [{ type: TabStopType.RIGHT, position: w }], children: [new TextRun({ text: "Confidential", size: 16, color: C.muted }), new TextRun({ children: ["\tPage ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES], size: 16, color: C.muted })] })] }) });
     const portrait = { size: { width: 11906, height: 16838 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } };
     const landscape = { size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE }, margin: { top: 1000, right: 1000, bottom: 1000, left: 1000 } };
@@ -1208,4 +1275,4 @@ const doc = new Document({
     ];
   })(),
 });
-Packer.toBuffer(doc).then((b) => { fs.writeFileSync(path.join(DIR, "SARP_YED_Functional_Technical_Specification_v1.2.docx"), b); console.log("ok"); });
+Packer.toBuffer(doc).then((b) => { fs.writeFileSync(path.join(DIR, "..", "..", "docs", "SARP_YED_Functional_Technical_Specification_v1.3.docx"), b); console.log("ok"); });

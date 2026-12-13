@@ -34,7 +34,7 @@ function H(page) {
     if (o.nic) await page.fill('[name="nic"]', o.nic);
     if (o.consent === false) await page.uncheck('[name="consent"]');
     if (o.nicDoc === false) await page.uncheck('[name="nicDoc"]');
-    if (o.consult) await page.check(`[name="consult"][value="${o.consult}"]`);
+    if (o.regDate !== undefined) await page.fill('[name="regDate"]', o.regDate);
     const before = await page.evaluate(() => DB.apps.length);
     await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
     const after = await page.evaluate(() => DB.apps.length);
@@ -43,8 +43,16 @@ function H(page) {
   };
   h.makeNIC = (dob, g) => page.evaluate(([d, gg]) => makeNIC(d, gg, seeded(Date.now() % 100000)), [dob, g]);
   // drive a fresh applicant to a target point
+  // SOP-01: Senior Team verification, then Ministry screening, physical visit and clearance
+  h.clear = async (id) => {
+    await h.role("ST"); await h.open(id); await h.act("Mark Senior Team Verified"); await h.ok();
+    await h.role("MIN"); await h.open(id);
+    for (const l of ["Record screening decision", "Record physical visit", "Record clearance for proposal"]) { await h.act(l); await h.ok(); }
+    return id;
+  };
+  h.toCleared = async () => h.clear(await h.register());
   h.toShortlisted = async () => {
-    const id = await h.register(); await h.role("ST"); await h.open(id);
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id);
     await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
     await h.act("Open interview form"); await h.ok();
     await h.act("Scorecard and decision"); for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) await page.selectOption(`[data-sc="${j}.${i}"]`, "4"); await h.ok();
@@ -57,6 +65,7 @@ function H(page) {
     for (const n of [2, 3, 4, 5, 6, 7]) { await page.check(`[data-conf="${n}"]`); await page.waitForTimeout(60); }
     await h.open(id, "docs");
     for (let k = 0; k < 12; k++) { const up = page.locator('[data-up]:has-text("Upload")'); if (!(await up.count())) break; await up.first().click(); await page.waitForTimeout(60); await h.ok(); }
+    await h.open(id); await h.act("Finalise financials"); await h.ok();
   };
   h.toUVR = async () => { const id = await h.toAssigned(); await h.completeProposal(id); await h.act("Submit for verification"); await h.ok(); return id; };
   h.verifyAll = async (id) => { await h.role("RV"); await h.open(id, "docs"); for (let k = 0; k < 15; k++) { const v = page.locator("[data-ver]"); if (!(await v.count())) break; await v.first().click(); await page.waitForTimeout(50); } };
@@ -169,21 +178,21 @@ test("TC-12", "Eligibility review", "Management can reopen an Ineligible decisio
 // =====================================================================
 test("TC-13", "Interview", "Panel must have two different members", "FR-INT-002",
   "Same person twice is rejected", async (page, h) => {
-    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Schedule interview");
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id); await h.act("Schedule interview");
     await page.selectOption("#p2", "A. Fernando"); await page.check("#coi"); await h.ok();
-    expect((await h.status(id)) === "REG", "scheduled with one person");
+    expect((await h.status(id)) === "CFP", "scheduled with one person");
     return await h.toast();
   });
 test("TC-14", "Interview", "Conflict-of-interest declaration is required", "FR-INT-003",
   "Scheduling blocked until declared", async (page, h) => {
-    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await h.ok();
-    expect((await h.status(id)) === "REG", "scheduled without declaration");
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await h.ok();
+    expect((await h.status(id)) === "CFP", "scheduled without declaration");
     await page.check("#coi"); await h.ok(); expect((await h.status(id)) === "ISC", "not scheduled");
     return "Blocked, then scheduled after declaration";
   });
 test("TC-15", "Interview", "Interview form A–F saves and records the site visit", "FR-INT-006, FR-INT-007",
   "Status Interviewed; site visit with GPS stored; G2 documents uploaded", async (page, h) => {
-    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
     await h.act("Open interview form"); await h.ok(); const a = await h.app(id);
     expect(a.status === "INT" && a.interview.siteVisit && a.interview.siteVisit.gps, "status " + a.status);
     expect(a.docs.land.status === "Uploaded" && a.docs.photos.status === "Uploaded", "G2 docs missing");
@@ -203,7 +212,7 @@ test("TC-17", "Interview", "Decision bands at the boundaries", "§6.4",
   });
 test("TC-18", "Interview", "Overriding the suggested band needs a reason", "FR-INT-010",
   "Blocked without reason; saved with reason and stored", async (page, h) => {
-    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
     await h.act("Open interview form"); await h.ok(); await h.act("Scorecard and decision");
     for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) await page.selectOption(`[data-sc="${j}.${i}"]`, "4");
     await page.selectOption("#dec", "On hold"); await h.ok();
@@ -214,7 +223,7 @@ test("TC-18", "Interview", "Overriding the suggested band needs a reason", "FR-I
   });
 test("TC-19", "Interview", "Shortlisting blocked when gate G2 documents are missing", "§6.7 G2, §4.4",
   "Shortlisting refused naming the missing documents", async (page, h) => {
-    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
+    const id = await h.toCleared(); await h.role("ST"); await h.open(id); await h.act("Schedule interview"); await page.check("#coi"); await h.ok();
     await h.act("Open interview form"); await page.uncheck("#d3"); await h.ok();
     await h.act("Scorecard and decision"); for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) await page.selectOption(`[data-sc="${j}.${i}"]`, "4"); await h.ok();
     const t = await h.toast(); expect((await h.status(id)) === "INT" && /Gate G2/.test(t), "status " + (await h.status(id)));
@@ -258,16 +267,15 @@ test("TC-23", "AI and privacy", "AI request blocked until the freelancer confirm
     expect(!a.sections[2].ai && (await h.modalOpen()), "draft created without confirmation");
     return await h.toast();
   });
-test("TC-24", "AI and privacy", "Applicant who answers No to Indo-Lanka consultancy is not assigned to a freelancer", "FR-REG-007, FR-PRO-012",
-  "No 'Assign to freelancer' action; referral to SARP PMU recorded", async (page, h) => {
-    const id = await h.register({ consult: "No" }); await h.role("ST"); await h.open(id);
-    await h.act("Schedule interview"); await page.check("#coi"); await h.ok(); await h.act("Open interview form"); await h.ok();
-    await h.act("Scorecard and decision"); for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) await page.selectOption(`[data-sc="${j}.${i}"]`, "4"); await h.ok();
-    expect((await h.status(id)) === "SHL", "not shortlisted");
-    expect(!(await h.hasAct("Assign to freelancer")), "assign action offered");
-    await h.act("Refer to SARP PMU"); await h.ok(); const a = await h.app(id);
-    expect(a.pmuRoute && a.consultConsent === "No" && a.history.some((x) => /SARP PMU/.test(x.note)), "referral not recorded");
-    return "Assign hidden; referral to SARP PMU recorded in history";
+test("TC-24", "SOP-01 changes", "Indo-Lanka consultancy consent question is temporarily removed", "SOP-01 changes Pt 03",
+  "No consultancy field on the form; record saves without it; data-use consent still required", async (page, h) => {
+    await h.role("FO"); await h.nav("register");
+    const n = await page.locator('[name="consult"]').count(); const txt = await page.textContent("#regForm");
+    expect(n === 0 && /temporarily removed/.test(txt), "consultancy field still present");
+    const blocked = await h.register({ consent: false }); const t = await h.toast();
+    expect(blocked === null && /consent/i.test(t), "saved without data-use consent");
+    const id = await h.register(); const a = await h.app(id); expect(a.status === "REG" && !a.consultConsent, "status " + a.status);
+    return "No consultancy question; data-use consent still enforced: " + t;
   });
 test("TC-25", "Proposal", "A section cannot be confirmed while empty", "FR-PRO-013",
   "Tick refused with message", async (page, h) => {
@@ -451,7 +459,7 @@ test("TC-42", "SARP decision", "Clarification reopens the case as a new version"
 test("TC-43", "Audit", "Actions are written to the audit log", "FR-AUD-001",
   "Registration and approval entries with user and role", async (page, h) => {
     const id = await h.toAFS(); const audit = await page.evaluate(() => DB.audit);
-    const reg = audit.find((x) => x.ref === id && /Registered/.test(x.action)), appr = audit.find((x) => x.ref === id && /Approved for submission/.test(x.action));
+    const reg = audit.find((x) => x.ref === id && /Registered/.test(x.action)), appr = audit.find((x) => x.ref === id && /Report Approved/.test(x.action));
     expect(reg && appr && appr.user === "L. Senanayake" && appr.role === "Management", "missing entries");
     return `${audit.filter((x) => x.ref === id).length} entries for ${id}`;
   });
@@ -491,7 +499,7 @@ test("TC-47", "Security", "Script in user input is shown as text, not run (XSS)"
   });
 test("TC-48", "Settings", "Logo upload validates size and type", "Demo branding",
   "Non-image and >1 MB files refused; valid PNG accepted", async (page, h) => {
-    const big = path.join(OUT, "big.png"), txt = path.join(OUT, "notes.txt"), ok = path.join(__dirname, "..", "demo_test", "t1.png");
+    const big = path.join(OUT, "big.png"), txt = path.join(OUT, "notes.txt"), ok = path.join(__dirname, "fixtures", "t1.png");
     fs.writeFileSync(big, Buffer.concat([fs.readFileSync(ok), Buffer.alloc(1100000)])); fs.writeFileSync(txt, "hello");
     await h.role("AD"); await h.nav("settings");
     await page.setInputFiles('[data-logo="gov"]', big); await page.waitForTimeout(150); const t1 = await h.toast();
@@ -575,18 +583,18 @@ test("TC-56", "Registration v1.2", "Age is shown read-only and gender is not fil
     expect(/years/.test(age) && ro && g === "", `age ${age} ro ${ro} gender '${g}'`);
     return `Age "${age}" read-only; gender blank`;
   });
-test("TC-57", "Registration v1.2", "Required fields follow the v1.2 list; optional fields can be blank", "FR-REG-001",
-  "Saves with education, land and experience blank; blocks without consultancy answer", async (page, h) => {
+test("TC-57", "Registration v1.3", "Required fields follow the v1.3 list; optional fields can be blank", "FR-REG-001, SOP-01 changes Pt 04",
+  "Blocked without registration date and location; saves with education, land, experience, WhatsApp and email blank", async (page, h) => {
     await h.role("FO"); await h.nav("register"); await page.click("[data-fill]");
-    for (const n of ["landExtent", "experience"]) await page.fill(`[name="${n}"]`, ""); await page.selectOption('[name="edu"]', ""); await page.selectOption('[name="landOwn"]', "");
-    await page.evaluate(() => document.querySelectorAll('[name="consult"]').forEach((r) => (r.checked = false)));
+    for (const n of ["landExtent", "experience", "email"]) await page.fill(`[name="${n}"]`, ""); await page.selectOption('[name="edu"]', ""); await page.selectOption('[name="landOwn"]', "");
+    await page.uncheck('[name="waSame"]'); await page.fill('[name="whatsapp"]', ""); await page.selectOption('[name="regLoc"]', "");
     await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120);
-    expect(/consultancy/.test(await h.toast()), "consultancy not required: " + (await h.toast()));
-    await page.check('[name="consult"][value="No"]'); const before = await page.evaluate(() => DB.apps.length);
+    expect(/Registration location/.test(await h.toast()), "location not required: " + (await h.toast()));
+    await page.selectOption('[name="regLoc"]', "Vavuniya South"); const before = await page.evaluate(() => DB.apps.length);
     await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
     const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]);
-    expect((await page.evaluate(() => DB.apps.length)) === before + 1 && a.consultConsent === "No" && a.edu === "" && a.landExtent === "", "not saved as expected");
-    return "Blocked without consultancy answer; saved with optional fields blank and consultancy No";
+    expect((await page.evaluate(() => DB.apps.length)) === before + 1 && a.edu === "" && a.landExtent === "" && a.whatsapp === "" && a.email === "" && a.regLoc === "Vavuniya South", "not saved as expected");
+    return "Blocked without registration location; saved with optional fields blank";
   });
 test("TC-58", "Registration v1.2", "Other (type) for DS and category; typed GN is flagged; GN number kept", "FR-REG-013",
   "Record keeps typed values, gnFromList false, GN number stored", async (page, h) => {
@@ -643,6 +651,163 @@ test("TC-62", "Master data", "13 business categories in the registration form", 
     await h.role("FO"); await h.nav("register"); const c = await page.$$eval('[name="category"] option', (o) => o.map((x) => x.textContent).filter(Boolean));
     expect(c.length === 14 && c.includes("Value addition") && c[13] === "Other (type)", c.join("|"));
     return "13 categories + Other";
+  });
+
+// =====================================================================
+// F. SOP-01 CHANGES (Application stage)
+// =====================================================================
+test("TC-63", "SOP-01 changes", "Resource items come from a searchable predefined list; Other (specify) kept", "SOP-01 changes Pt 01",
+  "Free-typed item refused; listed item and Other (specify) saved; unit defaults from the item", async (page, h) => {
+    await h.role("FO"); await h.nav("register"); await page.click("[data-fill]");
+    const opts = await page.$$eval("#resItems option", (o) => o.map((x) => x.value)); expect(opts.length > 50 && opts.includes("Drip irrigation kit") && opts[opts.length - 1] === "Other (specify)", "list " + opts.length);
+    await page.click('[data-addres="ex"]'); const row = page.locator("#resEx tr").last();
+    await row.locator('[data-r="item"]').fill("Water pump"); await page.waitForTimeout(40);
+    expect((await row.locator('[data-r="unit"]').inputValue()) === "Nos", "default unit not set");
+    await page.click('[data-addres="ex"]'); const r2 = page.locator("#resEx tr").last(); await r2.locator('[data-r="item"]').fill("Bicycle"); await r2.locator('[data-r="qty"]').fill("1");
+    await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120); const t = await h.toast();
+    expect(/not on the item list/.test(t), "free text accepted: " + t);
+    await r2.locator('[data-r="item"]').fill("Other (specify)"); await page.waitForTimeout(40);
+    expect(await r2.locator('[data-r="itemOther"]').isVisible(), "specify box not shown"); await r2.locator('[data-r="itemOther"]').fill("Bicycle");
+    await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
+    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]);
+    expect(a.resEx.some((x) => x.item === "Water pump" && x.unit === "Nos") && a.resEx.some((x) => x.item === "Other: Bicycle") && a.resRq.length === 2, JSON.stringify(a.resEx));
+    return `${opts.length - 1} items + Other; free text refused; "Other: Bicycle" saved`;
+  });
+test("TC-64", "SOP-01 changes", "Registration date and location are captured, distinct from the system record date", "SOP-01 changes Pt 04",
+  "Future date refused; past date and DS location stored; createdAt is the system time", async (page, h) => {
+    await h.role("FO"); await h.nav("register"); await page.click("[data-fill]");
+    await page.fill('[name="regDate"]', "2030-01-01"); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120);
+    expect(/future/.test(await h.toast()), "future date accepted");
+    await page.fill('[name="regDate"]', "2026-11-18"); await page.selectOption('[name="regLoc"]', "Vengalacheddikulam");
+    const locs = await page.$$eval('[name="regLoc"] option', (o) => o.filter((x) => x.value).length);
+    await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
+    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]);
+    expect(a.regDate === "2026-11-18" && a.regLoc === "Vengalacheddikulam" && a.createdAt && !a.createdAt.startsWith("2026-11-18"), JSON.stringify([a.regDate, a.regLoc, a.createdAt]));
+    const id2 = await h.register({ regDate: "2026-11-18" }); const b = await h.app(id2);
+    expect(b.regDate === "2026-11-18", "second registration on same date/location refused");
+    return `Location list has ${locs} DS divisions; stored 2026-11-18 at Vengalacheddikulam; created ${a.createdAt}`;
+  });
+test("TC-65", "SOP-01 changes", "WhatsApp number and email are optional and validated", "SOP-01 changes Pt 04",
+  "Invalid email refused; 'Same as mobile' copies the number; values shown on the record", async (page, h) => {
+    await h.role("FO"); await h.nav("register"); await page.click("[data-fill]");
+    await page.fill('[name="email"]', "not-an-email"); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(120);
+    expect(/Email/.test(await h.toast()), "bad email accepted");
+    await page.fill('[name="email"]', "youth@example.lk"); await page.click('#regForm button[type="submit"]'); await page.waitForTimeout(150);
+    const a = await page.evaluate(() => DB.apps[DB.apps.length - 1]); expect(a.whatsapp === a.mobile && a.email === "youth@example.lk", JSON.stringify([a.whatsapp, a.email]));
+    const ov = await page.textContent("main"); expect(/WhatsApp/.test(ov) && /youth@example.lk/.test(ov), "not shown");
+    return `WhatsApp ${a.whatsapp}; email ${a.email}`;
+  });
+test("TC-66", "SOP-01 changes", "Official GN numbers can be uploaded; choosing a GN name shows its number", "SOP-01 changes Pt 02",
+  "Upload matched and applied; registration form fills the number read-only; existing record filled", async (page, h) => {
+    const rows = await page.evaluate(() => [["District", "DS division", "GN number", "GN name"]].concat(gnFor("Vavuniya", "Vavuniya South").map((r, i) => [r[0], r[1], String(201 + i), r[3]]), [["Vavuniya", "Vavuniya South", "999", "Not A Real GN"], ["Vavuniya", "Vavuniya South", "bad#no", gnFor("Vavuniya", "Vavuniya South")[0][3]]]));
+    const b64 = await page.evaluate(async (r) => { const b = xlsx([{ name: "GN", rows: r }]); const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; buf.forEach((x) => (s += String.fromCharCode(x))); return btoa(s); }, rows);
+    const f = path.join(OUT, "gn_numbers.xlsx"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
+    await h.role("AD"); await h.nav("settings"); await page.setInputFiles("#gnUp", f); await page.waitForTimeout(400);
+    const prev = await page.textContent(".modal"); expect(/Not A Real GN/.test(prev) && /Invalid numbers/.test(prev), "preview " + prev.slice(0, 200));
+    await h.ok(); const st = await page.evaluate(() => gnNoStats().n); expect(st === rows.length - 3, "applied " + st);
+    await h.role("FO"); await h.nav("register"); await page.selectOption('[name="ds"]', "Vavuniya South"); await page.selectOption('[name="gn"]', { index: 1 }); await page.waitForTimeout(60);
+    const no = await page.inputValue('[name="gnNo"]'), ro = await page.$eval('[name="gnNo"]', (e) => e.readOnly);
+    expect(no === "201" && ro, `number ${no} readonly ${ro}`);
+    const logged = await page.evaluate(() => DB.audit.some((x) => /GN numbers uploaded/.test(x.action))); expect(logged, "upload not logged");
+    return `${st} numbers applied; 1 unmatched and 1 invalid row reported; form shows GN ${no} read-only`;
+  });
+test("TC-67", "SOP-01 changes", "Applicants list: compact columns and every filter alone or together", "SOP-01 changes Pt 05",
+  "Columns ID, Name, District, Business, Status, Registration date; filters narrow independently and combine", async (page, h) => {
+    await h.role("MG"); await h.nav("applicants");
+    const head = await page.$$eval("#appTable th", (t) => t.map((x) => x.textContent)); expect(head.join("|") === "Beneficiary ID|Name|District|Business|Status|Registration date", head.join("|"));
+    const cnt = async () => page.locator("#appTable tr.click").count(); const all = await cnt();
+    const f1 = await page.evaluate(() => { const a = DB.apps.find((x) => x.district === "MAN"); return { ds: a.ds, loc: a.regLoc, date: a.regDate }; });
+    await page.selectOption('[data-flt="ds"][data-scope="list"]', f1.ds); await page.waitForTimeout(60); const byDs = await cnt();
+    const expDs = await page.evaluate((ds) => DB.apps.filter((a) => a.ds === ds).length, f1.ds); expect(byDs === expDs && byDs < all, `DS ${byDs} vs ${expDs}`);
+    await page.click('[data-fclear="list"]'); await page.waitForTimeout(60);
+    await page.selectOption('[data-flt="loc"][data-scope="list"]', f1.loc); await page.waitForTimeout(60); const byLoc = await cnt(); expect(byLoc === (await page.evaluate((l) => DB.apps.filter((a) => a.regLoc === l).length, f1.loc)), "location filter");
+    await page.fill('[data-flt="from"][data-scope="list"]', f1.date); await page.dispatchEvent('[data-flt="from"][data-scope="list"]', "change"); await page.fill('[data-flt="to"][data-scope="list"]', f1.date); await page.dispatchEvent('[data-flt="to"][data-scope="list"]', "change"); await page.waitForTimeout(60);
+    const both = await cnt(); const expBoth = await page.evaluate(([l, d]) => DB.apps.filter((a) => a.regLoc === l && a.regDate === d).length, [f1.loc, f1.date]); expect(both === expBoth && both >= 1, `combined ${both} vs ${expBoth}`);
+    await page.click('[data-fclear="list"]'); await page.selectOption('[data-flt="status"][data-scope="list"]', "rej"); await page.waitForTimeout(60);
+    const rej = await cnt(); expect(rej === (await page.evaluate(() => DB.apps.filter((a) => ["INE", "NSL", "REJ", "SRJ"].includes(a.status)).length)), "status filter");
+    return `All ${all}; DS ${byDs}; location ${byLoc}; location + single date ${both}; Rejected ${rej}`;
+  });
+test("TC-68", "SOP-01 changes", "One continuous status column with Rejected and On Hold exceptions", "SOP-01 changes Pt 05",
+  "Stage labels follow the 11-step sequence; internal steps shown as detail", async (page, h) => {
+    const r = await page.evaluate(() => ({ stages: STAGES.join(" → "), map: ["REG", "STV", "SCR", "PHV", "CFP", "ISC", "ASG", "FNF", "UVR", "AFS", "SUB", "SAP", "OHD", "HLD", "REJ", "INE"].map((c) => c + "=" + stageOf(c).label).join(", ") }));
+    expect(r.stages === "Registered → Senior Team Verified → Screened → Physically Verified → Cleared for Proposal → Project Assigned → Financials Finalised → Report Done → Report Approved → Submitted → Approved", r.stages);
+    expect(/OHD=On Hold/.test(r.map) && /REJ=Rejected/.test(r.map) && /UVR=Report Done/.test(r.map) && /ISC=Cleared for Proposal/.test(r.map), r.map);
+    return r.map;
+  });
+test("TC-69", "SOP-01 changes", "Applicant Summary Report: generated only after filters are applied, with the 17 fields in order", "SOP-01 changes Pt 06",
+  "No table until Generate; 17 numbered columns; changing a filter asks to generate again", async (page, h) => {
+    await h.role("ST"); await h.nav("report"); expect((await page.locator("table.rep").count()) === 0, "report shown before Generate");
+    await page.selectOption('[data-flt="district"][data-scope="rep"]', "VAV"); await page.click("#repGen"); await page.waitForTimeout(80);
+    const th = await page.$$eval("table.rep th", (t) => t.map((x) => x.textContent));
+    const want = ["System Code", "Serial Number", "Applicant Name", "Permanent Address", "Business Category", "Mobile Number", "NIC Number", "Gender", "District", "DS Division", "Agrarian Service Centre", "SARP Code", "GN Division Name", "GN Number", "Registration Date", "Registration Location", "Senior Team Verified"];
+    expect(want.every((w, i) => th[i] === `${i + 1}. ${w}`), th.slice(0, 17).join("|"));
+    const rows = await page.locator("table.rep tr").count() - 1; const exp = await page.evaluate(() => DB.apps.filter((a) => a.district === "VAV").length); expect(rows === exp, `rows ${rows} vs ${exp}`);
+    await page.selectOption('[data-flt="status"][data-scope="rep"]', "1"); await page.waitForTimeout(60);
+    expect((await page.locator("table.rep").count()) === 0 && /Filters changed/.test(await page.textContent("main")), "stale report still shown");
+    return `17 fields in order; ${rows} Vavuniya rows; regenerate required after a filter change`;
+  });
+test("TC-70", "SOP-01 changes", "Senior Team verification, individually and in a batch, releases records to the Ministry", "SOP-01 changes Pt 06",
+  "Ministry cannot see unverified records; batch tick records officer and date; status Senior Team Verified", async (page, h) => {
+    const a1 = await h.register(), a2 = await h.register();
+    await h.role("MIN"); await h.nav("applicants"); const before = await page.locator("tr.click").evaluateAll((r) => r.map((x) => x.dataset.open));
+    expect(!before.includes(a1) && !before.includes(a2), "unverified visible to Ministry");
+    await h.role("ST"); await h.nav("report"); await page.selectOption('[data-flt="status"][data-scope="rep"]', "1"); await page.click("#repGen"); await page.waitForTimeout(80);
+    const n = await page.locator("[data-stv]").count(); await page.click("#repTickAll"); await page.waitForTimeout(60); await page.click("#repSave"); await h.ok();
+    const A = await h.app(a1); expect(A.status === "STV" && A.stv.by === "A. Fernando" && A.stv.date, JSON.stringify(A.stv));
+    await h.role("MIN"); await h.nav("applicants"); const after = await page.locator("tr.click").evaluateAll((r) => r.map((x) => x.dataset.open));
+    expect(after.includes(a1) && after.includes(a2), "verified not released");
+    return `${n} ticked in one batch; ${a1} verified by ${A.stv.by} on ${A.stv.date}; now visible to the Ministry`;
+  });
+test("TC-71", "SOP-01 changes", "Only the Senior Team can tick Senior Team Verified", "SOP-01 changes Pt 06",
+  "Management and Ministry see the report with no tick boxes enabled", async (page, h) => {
+    await h.role("MG"); await h.nav("report"); await page.click("#repGen"); await page.waitForTimeout(60); const mg = await page.locator("[data-stv]").count();
+    await h.role("MIN"); await h.nav("report"); await page.click("#repGen"); await page.waitForTimeout(60); const mi = await page.locator("[data-stv]").count();
+    expect(mg === 0 && mi === 0 && (await page.locator("#repSave").count()) === 0, `MG ${mg} MIN ${mi}`);
+    const id = await h.register(); await h.role("MG"); await h.open(id); expect(!(await h.hasAct("Mark Senior Team Verified")), "MG can verify");
+    return "No tick boxes or save button for Management or Ministry";
+  });
+test("TC-72", "SOP-01 changes", "Ministry screening, physical visit and clearance are sequential and recorded", "SOP-01 changes Pt 07",
+  "Each step records officer and date; status moves automatically; cleared applicant can be interviewed", async (page, h) => {
+    const id = await h.register(); await h.role("ST"); await h.open(id); expect(!(await h.hasAct("Schedule interview")), "interview offered before clearance");
+    await h.act("Mark Senior Team Verified"); await h.ok();
+    await h.role("MIN"); await h.open(id); expect(!(await h.hasAct("Record physical visit")) && !(await h.hasAct("Record clearance for proposal")), "steps out of order");
+    const seq = [];
+    for (const l of ["Record screening decision", "Record physical visit", "Record clearance for proposal"]) { await h.act(l); await h.ok(); seq.push(await h.status(id)); }
+    const a = await h.app(id); expect(seq.join() === "SCR,PHV,CFP" && a.ministry.SCR.by === "M. Jayawardena" && a.ministry.CFP.date && a.minLog.length === 3, seq.join());
+    await h.role("ST"); await h.open(id); expect(await h.hasAct("Schedule interview"), "cleared applicant cannot be interviewed");
+    return `Statuses ${seq.join(" → ")}; officer ${a.ministry.SCR.by}; released to SOP-02`;
+  });
+test("TC-73", "SOP-01 changes", "Ministry rejection needs a reason; remarks history kept and visible to the Senior Team", "SOP-01 changes Pt 07",
+  "Blocked without reason; Rejected with reason; On hold then resumed; history shows every entry", async (page, h) => {
+    const id = await h.register(); await h.role("ST"); await h.open(id); await h.act("Mark Senior Team Verified"); await h.ok();
+    await h.role("MIN"); await h.open(id); await h.act("Record screening decision"); await page.selectOption("#md", "hold"); await page.fill("#mr", "Awaiting land lease copy"); await h.ok();
+    expect((await h.status(id)) === "OHD", "not on hold"); await h.act("Resume"); await h.ok(); expect((await h.status(id)) === "SCR", "not resumed");
+    await h.act("Record physical visit"); await page.selectOption("#md", "rej"); await h.ok(); expect((await h.status(id)) === "SCR" && /rejection reason/.test(await h.toast()), "rejected without reason");
+    await page.fill("#mr", "Site not suitable for the proposed business"); await h.ok(); const a = await h.app(id);
+    expect(a.status === "REJ" && a.exc.reason && a.minLog.length === 3, "status " + a.status);
+    await h.role("ST"); await h.open(id, "clear"); const txt = await page.textContent("main");
+    expect(/Awaiting land lease copy/.test(txt) && /Site not suitable/.test(txt), "history not visible to Senior Team");
+    return "On hold → resumed → rejected with reason; 3 remarks kept and visible to the Senior Team";
+  });
+test("TC-74", "SOP-01 changes", "Ministry report can be printed and exported to Excel at any time", "SOP-01 changes Pt 07",
+  "Excel has the 17 fields plus Ministry decisions; print opens; both logged", async (page, h) => {
+    await h.role("MIN"); await h.nav("report"); await page.selectOption('[data-flt="district"][data-scope="rep"]', "MAN"); await page.click("#repGen"); await page.waitForTimeout(80);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#repXlsx")]); const fp = path.join(OUT, "summary_report.xlsx"); await dl.saveAs(fp);
+    const sheets = await page.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return readXlsx(u.buffer); }, fs.readFileSync(fp).toString("base64"));
+    const head = sheets[0].rows[0]; expect(head[0] === "System Code" && head[16] === "Senior Team Verified" && head.includes("Cleared for Proposal"), head.join("|"));
+    const n = sheets[0].rows.length - 1, exp = await page.evaluate(() => DB.apps.filter((a) => a.district === "MAN" && a.stv).length); expect(n === exp, `rows ${n} vs ${exp}`);
+    await page.evaluate(() => { window.print = () => { window.__printed = true; }; }); await page.click("#repPrint"); await page.waitForTimeout(80);
+    const pr = await page.evaluate(() => window.__printed && DB.audit.filter((x) => /Applicant Summary Report (exported|printed)/.test(x.action)).length);
+    expect(pr === 2, "print/export not logged: " + pr);
+    return `${n} verified Mannar applicants exported (${head.length} columns); print and export logged`;
+  });
+test("TC-75", "SOP-01 changes", "Financials Finalised is a required step before the report is submitted", "SOP-01 changes Pt 05",
+  "Submit blocked until finalised; finalising sets the status; reopening returns to Project Assigned", async (page, h) => {
+    const id = await h.toAssigned(); await h.role("FL"); await h.open(id); await h.act("Submit for verification");
+    const txt = await page.textContent(".modal"); expect(/Financials finalised/.test(txt), "check missing"); await h.close();
+    await h.act("Finalise financials"); await h.ok(); expect((await h.status(id)) === "FNF", "not finalised");
+    await h.act("Reopen financials"); expect((await h.status(id)) === "PIP", "not reopened");
+    return "Check listed; Financials Finalised; reopen returns to Project Assigned (proposal in progress)";
   });
 (async () => {
   const only = process.argv[2] ? process.argv[2].split(",") : null;

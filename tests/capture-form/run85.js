@@ -27,8 +27,8 @@ const fillRec=async(r)=>{
   if(r.type==='Scale-up') for(const k of ['exName','exBrand','exInvest','exTurnover','exProfit','exYears']) await p.fill(`[name=${k}]`,r[k]);
   if(r.type==='Scale-up') await sel('exProfitable',r.exProfitable);
   for(const [kind,rows,keys] of [['ex',r.resEx,['item','qty','unit','cond','remarks']],['rq',r.resRq,['item','qty','unit','cost','priority','remarks']]]){
-    for(let i=0;i<rows.length;i++){await p.click(`[data-addrow=${kind}]`);const ins=await p.$$(`#res${kind==='ex'?'Ex':'Rq'} tr:nth-child(${i+1}) [data-k]`);for(let j=0;j<keys.length;j++){const tag=await ins[j].evaluate(e=>e.tagName);if(tag==='SELECT')await ins[j].selectOption(rows[i][keys[j]]);else await ins[j].fill(rows[i][keys[j]]);}}}
-  await p.check(`[name=consent][value=${r.consent}]`);await p.check(`[name=consultConsent][value=${r.consultConsent}]`);if(r.nicSeen)await p.check('[name=nicSeen]');
+    for(let i=0;i<rows.length;i++){await p.click(`[data-addrow=${kind}]`);const ins=await p.$$(`#res${kind==='ex'?'Ex':'Rq'} tr:nth-child(${i+1}) [data-k]`);for(let j=0;j<keys.length;j++){const tag=await ins[j].evaluate(e=>e.tagName);const v=rows[i][keys[j]];if(tag==='SELECT')await ins[j].selectOption(v);else if(keys[j]==='item'&&v.startsWith('Other: ')){await ins[j].fill('Other (specify)');await p.fill(`#res${kind==='ex'?'Ex':'Rq'} tr:nth-child(${i+1}) [data-ko]`,v.slice(7));}else await ins[j].fill(v);}}}
+  await p.check(`[name=consent][value=${r.consent}]`);await p.fill('[name=regDate]',r.regDate);await sel('regLoc',r.regLoc);if(r.nicSeen)await p.check('[name=nicSeen]');
 };
 let saved=0,fails=[];const t0=Date.now();
 for(let i=0;i<recs.length;i++){const r=recs[i];await fillRec(r);await p.click('button[type=submit]');const t=await T();if(t.includes('Saved: L1-'+String(i+1).padStart(3,'0')))saved++;else fails.push(`${i+1}: ${t}`);

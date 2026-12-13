@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SARP YED: Applicant Data Capture (v2)</title>
+<title>SARP YED: Applicant Data Capture (v3)</title>
 <style>
 :root{--g:#1f5e2b;--g2:#2e7d32;--bg:#f6f7f3;--card:#fff;--line:#d6ddd3;--ink:#1f2a22;--mut:#5d6a60;--ambbg:#fbefdf;--red:#a32020;--redbg:#fbe6e6;--okbg:#e5f2e6}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 "Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
@@ -45,7 +45,7 @@ table.res td{padding:4px}table.res input,table.res select{padding:6px 8px;font-s
 </head>
 <body>
 <header>
-  <div><h1>SARP YED: Applicant Data Capture</h1><div class="sub">Pre-registration · version 2 · works offline · data stays on this device until exported</div></div>
+  <div><h1>SARP YED: Applicant Data Capture</h1><div class="sub">Pre-registration · version 3 · works offline · data stays on this device until exported</div></div>
   <div class="count"><span id="autoBadge" class="small" style="color:#cfe3d1"></span><span id="cnt">0 / 85</span><div class="prog"><i id="bar" style="width:0%"></i></div></div>
 </header>
 <nav>
@@ -66,11 +66,15 @@ table.res td{padding:4px}table.res input,table.res select{padding:6px 8px;font-s
 <input type="hidden" name="id">
 <div class="card"><h2 id="formTitle">New applicant</h2>
  <div class="grid">
+  <div class="field"><label class="req">Registration date</label><input name="regDate" type="date"><span class="hint">The actual date the applicant registered</span><span class="err" data-err="regDate"></span></div>
+  <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"></select><span class="hint">Where the registration took place</span></div>
+ </div>
+ <div class="grid">
   <div class="field"><label class="req">District</label><select name="district"><option value=""></option><option>Anuradhapura</option><option>Vavuniya</option><option>Mannar</option><option>Puttalam</option><option>Kurunegala</option><option>Matale</option></select></div>
   <div class="field"><label class="req">DS division</label><select name="ds"></select></div>
   <div class="field hide" id="dsOtherWrap"><label class="req">DS division (type)</label><input name="dsOther" maxlength="80"></div>
   <div class="field" id="gnSelWrap"><label class="req">GN division</label><select name="gn"></select><span class="hint" id="gnHint"></span></div>
-  <div class="field hide" id="gnNumWrap"><label>GN number</label><input name="gnNumber" maxlength="20" placeholder="e.g. 214 or 214B"><span class="err" data-err="gnNumber"></span></div>
+  <div class="field hide" id="gnNumWrap"><label>GN number</label><input name="gnNumber" maxlength="20" placeholder="e.g. 214 or 214B"><span class="hint" id="gnNoHint"></span><span class="err" data-err="gnNumber"></span></div>
   <div class="field hide gnMan"><label>GN number (if known)</label><input name="gnNoManual" maxlength="20" placeholder="e.g. 123"><span class="err" data-err="gnNoManual"></span></div>
   <div class="field hide gnMan"><label class="req">GN division name</label><input name="gnNameManual" maxlength="80"></div>
   <div class="field"><label>Agrarian Service Centre</label><input name="asc" maxlength="80"></div>
@@ -146,20 +150,17 @@ table.res td{padding:4px}table.res input,table.res select{padding:6px 8px;font-s
  <div class="btns"><button type="button" class="btn sec sm" data-addrow="rq">+ Add row</button><span class="err" id="resRqErr"></span><span class="hint" id="rqTotal"></span></div>
  <div class="field wide" style="margin-top:10px"><label>Required resources: description</label><textarea name="resRqText" maxlength="1500" placeholder="Describe what the applicant needs in your own words, e.g. polytunnel 20 x 8 m, drip irrigation kit, seedlings"></textarea></div>
 </div>
-<datalist id="units"><option>Nos</option><option>kg</option><option>litres</option><option>acres</option><option>perches</option><option>sq ft</option><option>set</option><option>heads</option></datalist>
+<datalist id="units"><option>Nos</option><option>kg</option><option>litres</option><option>acres</option><option>perches</option><option>sq ft</option><option>m</option><option>set</option><option>heads</option><option>LKR</option></datalist>
 <datalist id="conds"><option>Good</option><option>Fair</option><option>Poor</option><option>Needs repair</option><option>Not working</option></datalist>
 
 <div class="card"><h2>Consent and documents</h2>
- <div class="field"><p class="q">1. Data-use consent (required): Has the applicant signed the paper data-use consent form? *</p>
+ <div class="field"><p class="q">Data-use consent (required): Has the applicant signed the paper data-use consent form? *</p>
   <div class="radio"><label><input type="radio" name="consent" value="Yes"> Yes, signed</label><label><input type="radio" name="consent" value="No"> No</label></div>
   <span class="err" data-err="consent"></span></div>
  <div class="grid">
   <div class="field"><label>Consent form reference / serial no.</label><input name="consentRef" maxlength="40"></div>
   <div class="field"><label>Consent form version</label><input name="consentVer" maxlength="20"></div>
  </div>
- <div class="field" style="margin-top:12px"><p class="q">2. Indo-Lanka consultancy consent: Does the applicant agree to proposal drafting and related consultancy services provided by Indo-Lanka Greenhouse and Agri Solutions (Pvt) Ltd? *</p>
-  <div class="radio"><label><input type="radio" name="consultConsent" value="Yes"> Yes</label><label><input type="radio" name="consultConsent" value="No"> No</label></div>
-  <span class="hint">No does not stop registration.</span><span class="err" data-err="consultConsent"></span></div>
  <div class="radio">
   <label><input type="checkbox" name="nicSeen"> Original NIC seen</label>
   <label><input type="checkbox" name="nicCopy"> NIC copy (front and back) collected</label>
@@ -245,7 +246,7 @@ table.res td{padding:4px}table.res input,table.res select{padding:6px 8px;font-s
 
 <script>
 "use strict";
-const VERSION = 2;
+const VERSION = 3;
 const KEY = "sarp-yed-capture-v1", SKEY = "sarp-yed-capture-setup-v2", OLD_SKEY = "sarp-yed-capture-setup-v1", DRAFT = "sarp-yed-capture-draft-v2", GKEY = "sarp-yed-capture-gn-v1";
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -278,6 +279,7 @@ function migrate(list) { // records from form version 1 (old consent question; f
     if ("aiConsent" in r) { delete r.aiConsent; if (!r.consultConsent) { r.consultConsent = ""; r.flags = (r.flags || []).concat("Indo-Lanka consultancy consent not asked (captured on the earlier form)."); r.status = "Check"; } }
     if (r.gn && !("gnNo" in r)) { r.gnNo = ""; r.gnName = r.gn; r.gnFromList = false; }
     r.resEx = r.resEx || []; r.resRq = r.resRq || [];
+    if (!("regDate" in r)) { const d = new Date(r.capturedAt || Date.now()), p = (n) => String(n).padStart(2, "0"); r.regDate = isNaN(d) ? "" : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; r.regLoc = r.regLoc || ""; }
   }
 }
 function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = "none"), 3500); }
@@ -323,6 +325,10 @@ function fillDS(keep) {
   F("ds").innerHTML = opt("", d ? "" : "Choose district first") + list.map((x) => opt(x, x, x === v)).join("") + (d ? opt(OTHER, "Other (type)", v === OTHER || isOther) : "");
   F("ds").disabled = !d; if (isOther) F("dsOther").value = v; toggleDsOther(); fillGN();
 }
+function fillRegLoc(keep) { const v = keep ?? F("regLoc").value; const ds = Object.keys(S.ds).map((d) => [d, d ? dsList(d) : []]); const all = ds.flatMap(([, l]) => l);
+  F("regLoc").innerHTML = opt("", "") + ds.map(([d, l]) => `<optgroup label="${esc(d)}">${l.map((x) => opt(x, x, x === v)).join("")}</optgroup>`).join("") + (v && !all.includes(v) ? opt(v, v + " (earlier value)", true) : ""); }
+function regDefaults(keep) { if (!F("regDate").value) F("regDate").value = keep && keep.regDate || todayStr(); fillRegLoc(keep && keep.regLoc || S.sessDS || ""); }
+const todayStr = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 function toggleDsOther() { $("#dsOtherWrap").classList.toggle("hide", F("ds").value !== OTHER); }
 function curDS() { return F("ds").value === OTHER ? F("dsOther").value.trim() : F("ds").value; }
 function gnFor(d, ds) { return GN.rows.filter((r) => r[0].toLowerCase() === d.toLowerCase() && r[1].toLowerCase() === (ds || "").toLowerCase()); }
@@ -335,22 +341,42 @@ function fillGN(keep) {
   toggleGnOther();
   $("#gnHint").textContent = list.length ? `${list.length} GN divisions on the audit list` : "";
 }
+function gnNoLock() { const v = F("gn").value, no = v && v !== OTHER ? v.split("|")[0] : ""; F("gnNumber").readOnly = !!no; F("gnNumber").classList.toggle("ro", !!no); $("#gnNoHint").textContent = !v || v === OTHER ? "" : no ? "Official GN number from the GN list" : "No official number on the GN list yet: type it if known"; }
 function toggleGnOther() { const man = F("gn").value === OTHER; $("#gnNumWrap").classList.toggle("hide", !F("gn").value || man); $$(".gnMan").forEach((e) => e.classList.toggle("hide", !man)); $("#gnManNote").classList.toggle("hide", !man); }
 function toggleOthers() { $$("select[data-other]").forEach((sel) => $(`[data-otherwrap="${sel.dataset.other}"]`).classList.toggle("hide", sel.value !== OTHER)); }
 function fillCats() { const v = F("category").value; F("category").innerHTML = opt("", "") + S.cats.filter((c) => c.toLowerCase() !== "other").map((c) => opt(c, c, c === v)).join("") + opt(OTHER, "Other (type)", v === OTHER); }
 
 // ---------- resource tables ----------
+// Predefined resource items (searchable list) with a default unit; "Other (specify)" for anything else.
+const RES_ITEMS = [
+  ["Agricultural land", "acres"], ["Paddy land", "acres"], ["Highland / home garden", "acres"], ["Fencing", "m"],
+  ["Store / shed building", "sq ft"], ["Cattle shed", "sq ft"], ["Goat shed", "sq ft"], ["Poultry house", "sq ft"], ["Mushroom house", "sq ft"], ["Processing building", "sq ft"], ["Greenhouse / polytunnel", "sq ft"], ["Net house", "sq ft"],
+  ["Dug well", "Nos"], ["Tube well / bore well", "Nos"], ["Water pump", "Nos"], ["Solar water pump", "Nos"], ["Water tank", "litres"], ["Rainwater harvesting tank", "Nos"], ["Drip irrigation kit", "set"], ["Sprinkler irrigation kit", "set"], ["Water pipes / hoses", "m"],
+  ["Two-wheel tractor", "Nos"], ["Four-wheel tractor", "Nos"], ["Power sprayer", "Nos"], ["Knapsack sprayer", "Nos"], ["Grass cutter / chaff cutter", "Nos"], ["Brush cutter", "Nos"], ["Generator", "Nos"], ["Solar power system", "set"], ["Electricity connection", "Nos"],
+  ["Weighing scale", "Nos"], ["Packing / sealing machine", "Nos"], ["Dryer / dehydrator", "Nos"], ["Grinder / mill", "Nos"], ["Refrigerator / chiller", "Nos"], ["Cold room", "Nos"], ["Milking machine", "Nos"], ["Milk cans", "Nos"], ["Incubator", "Nos"], ["Feeders and drinkers", "set"], ["Aerator", "Nos"], ["Fish tank / pond", "Nos"], ["Mushroom bag sterilizer / boiler", "Nos"], ["Plastic crates", "Nos"], ["Hand tools", "set"],
+  ["Three-wheeler / delivery vehicle", "Nos"], ["Motorcycle", "Nos"],
+  ["Dairy cows", "heads"], ["Heifers / calves", "heads"], ["Goats", "heads"], ["Layer birds", "heads"], ["Broiler chicks", "heads"], ["Fingerlings", "Nos"], ["Bee boxes / colonies", "Nos"],
+  ["Seeds", "kg"], ["Seedlings / plants", "Nos"], ["Grafted plants", "Nos"], ["Mushroom spawn", "Nos"], ["Fertilizer", "kg"], ["Organic manure / compost", "kg"], ["Agro-chemicals", "litres"], ["Animal feed", "kg"], ["Growing media / coir dust", "kg"], ["Mulch film / polythene", "m"], ["Packing material", "Nos"],
+  ["Working capital", "LKR"],
+];
+const ITEM_OTHER = "Other (specify)", ITEM_UNIT = Object.fromEntries(RES_ITEMS);
+const itemOk = (v) => !!ITEM_UNIT[v] || /^Other: \S/.test(v);
+function splitItem(v) { v = String(v || ""); if (!v) return { item: "", other: "" }; if (ITEM_UNIT[v]) return { item: v, other: "" }; if (/^Other: /.test(v)) return { item: ITEM_OTHER, other: v.slice(7) }; const hit = RES_ITEMS.find(([n]) => n.toLowerCase() === v.toLowerCase()); return hit ? { item: hit[0], other: "" } : { item: ITEM_OTHER, other: v }; }
+document.body.insertAdjacentHTML("beforeend", `<datalist id="resItems">${RES_ITEMS.map(([n]) => `<option value="${esc(n)}"></option>`).join("")}<option value="${ITEM_OTHER}"></option></datalist>`);
 const RES = {
-  ex: { body: "#resEx", cols: [["item", "text", 140], ["qty", "num", 80], ["unit", "unit", 70], ["cond", "cond", 120], ["remarks", "text", 120]] },
-  rq: { body: "#resRq", cols: [["item", "text", 140], ["qty", "num", 80], ["unit", "unit", 70], ["cost", "num", 110], ["priority", "pri", 90], ["remarks", "text", 120]] },
+  ex: { body: "#resEx", cols: [["item", "item", 190], ["qty", "num", 80], ["unit", "unit", 70], ["cond", "cond", 120], ["remarks", "text", 120]] },
+  rq: { body: "#resRq", cols: [["item", "item", 190], ["qty", "num", 80], ["unit", "unit", 70], ["cost", "num", 110], ["priority", "pri", 90], ["remarks", "text", 120]] },
 };
 function addRow(kind, r = {}) {
   const tr = document.createElement("tr");
-  tr.innerHTML = RES[kind].cols.map(([k, t, w]) => { const val = esc(r[k] ?? ""); if (t === "pri") return `<td><select data-k="${k}" style="min-width:${w}px">${opt("", "")}${["High", "Medium", "Low"].map((p) => opt(p, p, p === r[k])).join("")}</select></td>`; return `<td><input data-k="${k}" value="${val}" style="min-width:${w}px" ${t === "num" ? 'inputmode="decimal"' : ""} ${t === "unit" ? 'list="units"' : ""} ${t === "cond" ? 'list="conds"' : ""} maxlength="${t === "num" ? 15 : 120}"></td>`; }).join("") + `<td><button type="button" class="btn sec sm" data-delrow title="Delete row">Delete</button></td>`;
+  tr.innerHTML = RES[kind].cols.map(([k, t, w]) => { const val = esc(r[k] ?? "");
+    if (t === "item") { const sp = splitItem(r.item); return `<td><input data-k="item" list="resItems" value="${esc(sp.item)}" style="min-width:${w}px" maxlength="120" placeholder="Search the item list" aria-label="Item"><input data-ko="itemOther" value="${esc(sp.other)}" class="${sp.item === ITEM_OTHER ? "" : "hide"}" style="min-width:${w}px;margin-top:4px" maxlength="100" placeholder="Specify the item" aria-label="Other item (specify)"></td>`; } if (t === "pri") return `<td><select data-k="${k}" style="min-width:${w}px">${opt("", "")}${["High", "Medium", "Low"].map((p) => opt(p, p, p === r[k])).join("")}</select></td>`; return `<td><input data-k="${k}" value="${val}" style="min-width:${w}px" ${t === "num" ? 'inputmode="decimal"' : ""} ${t === "unit" ? 'list="units"' : ""} ${t === "cond" ? 'list="conds"' : ""} maxlength="${t === "num" ? 15 : 120}"></td>`; }).join("") + `<td><button type="button" class="btn sec sm" data-delrow title="Delete row">Delete</button></td>`;
   $(RES[kind].body).appendChild(tr);
   $("[data-delrow]", tr).onclick = () => { tr.remove(); rqTotal(); saveDraft(); };
+  const it = $('[data-k="item"]', tr), oth = $('[data-ko="itemOther"]', tr), un = $('[data-k="unit"]', tr);
+  it.addEventListener("input", () => { const isO = it.value === ITEM_OTHER; oth.classList.toggle("hide", !isO); if (isO && !oth.value) oth.focus(); const def = ITEM_UNIT[it.value]; if (def && un && !un.value) un.value = def; });
 }
-function readRows(kind) { return $$(RES[kind].body + " tr").map((tr) => { const o = {}; $$("[data-k]", tr).forEach((e) => (o[e.dataset.k] = e.value.trim())); return o; }).filter((o) => Object.values(o).some((v) => v !== "")); }
+function readRows(kind) { return $$(RES[kind].body + " tr").map((tr) => { const o = {}; $$("[data-k]", tr).forEach((e) => (o[e.dataset.k] = e.value.trim())); if (o.item === ITEM_OTHER) { const ot = $("[data-ko]", tr).value.trim(); if (ot) o.item = "Other: " + ot; } return o; }).filter((o) => Object.values(o).some((v) => v !== "")); }
 function setRows(kind, rows) { $(RES[kind].body).innerHTML = ""; (rows || []).forEach((r) => addRow(kind, r)); }
 $$("[data-addrow]").forEach((b) => (b.onclick = () => { addRow(b.dataset.addrow); $(RES[b.dataset.addrow].body + " tr:last-child input").focus(); }));
 function rqTotal() { const t = readRows("rq").reduce((a, r) => { const n = numOf(r.cost); return a + (n > 0 ? n : 0); }, 0); $("#rqTotal").textContent = t ? `Total estimated cost: LKR ${fmt(t)}` : ""; }
@@ -374,7 +400,7 @@ $("#saveSetup").onclick = () => {
   const cs = setupCats.length ? [...setupCats] : [...S.cats];
   S = { capturer: $("#sCapturer").value.trim(), venue: $("#sVenue").value.trim(), target: t, ageMin: a1, ageMax: a2, device: dev, ds: S.ds, cats: cs, catsVer: CATS_VER, sessDistrict: $("#sDist").value, sessDS: $("#sDS").value };
   store(SKEY, S); fillCats(); refresh();
-  if (!editing && !F("name").value && !F("nic").value) { F("district").value = S.sessDistrict || ""; F("dsOther").value = ""; fillDS(S.sessDS || ""); }
+  if (!editing && !F("name").value && !F("nic").value) { F("district").value = S.sessDistrict || ""; F("dsOther").value = ""; fillDS(S.sessDS || ""); fillRegLoc(S.sessDS || F("regLoc").value); }
   toast("Setup saved"); go("form");
 };
 
@@ -440,12 +466,12 @@ $("#gnFile").onchange = async (e) => {
   const res = parseGnSheets(sheets);
   if (!res.rows.length) return toast("No GN rows found. Use the audit-list layout, or columns District, DS division, GN number, GN name");
   const unknownD = [...new Set(res.rows.map((r) => r[0]).filter((d) => !Object.keys(S.ds).includes(d)))];
-  GN = { rows: res.rows, loadedAt: new Date().toISOString(), file: f.name }; store(GKEY, GN); fillDS(); gnStatus();
+  GN = { rows: res.rows, loadedAt: new Date().toISOString(), file: f.name }; store(GKEY, GN); fillDS(); fillRegLoc(); gnStatus();
   toast(`Loaded ${res.rows.length} GN divisions` + (res.dups ? `; ${res.dups} repeated rows ignored` : "") + (res.bad.length ? `; ${res.bad.length} incomplete rows skipped` : ""));
   if (unknownD.length) $("#gnStatus").innerHTML += `<br><span class="err">District names not in the form's district list: ${esc(unknownD.join(", "))}. Their divisions will not appear.</span>`;
 };
 function gnStatus() { const by = {}, dsBy = {}; GN.rows.forEach((r) => { by[r[0]] = (by[r[0]] || 0) + 1; (dsBy[r[0]] = dsBy[r[0]] || new Set()).add(r[1]); }); $("#gnStatus").innerHTML = `<b>${GN.rows.length} GN divisions</b> in use, from ${esc(GN.file)}${GN.builtin ? "" : " (" + new Date(GN.loadedAt).toLocaleString() + ")"}: ` + Object.entries(by).map(([d, n]) => `${esc(d)} ${dsBy[d].size} DS / ${n} GN`).join(" · "); }
-$("#gnClear").onclick = async () => { if (GN.builtin) return toast("The built-in audit list is already in use"); if (await ask("Go back to the built-in DS/GN audit list? Records already saved are not changed.")) { GN = BUILTIN_GN; try { localStorage.removeItem(GKEY); } catch (e) {} fillDS(); gnStatus(); } };
+$("#gnClear").onclick = async () => { if (GN.builtin) return toast("The built-in audit list is already in use"); if (await ask("Go back to the built-in DS/GN audit list? Records already saved are not changed.")) { GN = BUILTIN_GN; try { localStorage.removeItem(GKEY); } catch (e) {} fillDS(); fillRegLoc(); gnStatus(); } };
 $("#gnTemplate").onclick = () => download("SARP_YED_GN_list_template.xlsx", xlsx([{ name: "GN list", rows: [["District", "DS division", "GN number", "GN name"], ["Vavuniya", "Vavuniya South", "", "Example GN name (delete this row; GN number optional)"]] }]));
 
 // ---------- tabs ----------
@@ -472,17 +498,18 @@ function setForm(o) {
   F("district").value = o.district || ""; F("dsOther").value = ""; fillDS(o.ds || ""); const lr = o.gnFromList ? gnFor(o.district || "", o.ds || "").find((r) => r[3] === o.gnName && (!r[2] || r[2] === o.gnNo)) : null;
   fillGN(lr ? gnKey(lr) : (o.gnName || o.gnNo ? OTHER : ""));
   if (o.gnFromList && !lr) fillGN(OTHER);
-  F("gnNumber").value = lr ? (o.gnNo || "") : "";
+  F("gnNumber").value = lr ? (o.gnNo || "") : ""; gnNoLock();
   if (F("gn").value === OTHER) { F("gnNoManual").value = o.gnNo || ""; F("gnNameManual").value = o.gnName || ""; } toggleGnOther();
+  F("regDate").value = o.regDate || ""; fillRegLoc(o.regLoc || "");
   setRows("ex", o.resEx); setRows("rq", o.resRq); toggles(); liveChecks();
 }
 function toggles() { toggleOthers(); $("#scaleCard").classList.toggle("hide", F("type").value !== "Scale-up"); $("#landOtherWrap").classList.toggle("hide", F("landOwn").value !== "Other"); $$(".bizRegY").forEach((e) => e.classList.toggle("hide", F("bizReg").value !== "Yes")); }
-form.addEventListener("change", (e) => { if (e.target.name === "district") { F("dsOther").value = ""; fillDS(""); } else if (e.target.name === "ds") { toggleDsOther(); fillGN(""); } else if (e.target.name === "gn") { const no = (F("gn").value || "").split("|")[0]; F("gnNumber").value = F("gn").value && F("gn").value !== OTHER ? no : ""; toggleGnOther(); } toggles(); liveChecks(); saveDraft(); });
+form.addEventListener("change", (e) => { if (e.target.name === "district") { F("dsOther").value = ""; fillDS(""); } else if (e.target.name === "ds") { toggleDsOther(); fillGN(""); } else if (e.target.name === "gn") { const no = (F("gn").value || "").split("|")[0]; F("gnNumber").value = F("gn").value && F("gn").value !== OTHER ? no : ""; gnNoLock(); toggleGnOther(); } toggles(); liveChecks(); saveDraft(); });
 form.addEventListener("input", (e) => { if (e.target.name === "nic") nicAuto(); liveChecks(); if (e.target.closest("#resRq")) rqTotal(); saveDraft(); });
 function nicAuto() { const p = parseNIC(F("nic").value); if (p && !F("dob").value) F("dob").value = p.dob; }
 function saveDraft() { if (!F("id").value) store(DRAFT, formData()); }
 
-const REQ = ["district", "ds", "name", "nic", "dob", "gender", "lang", "mobile", "address", "business", "category", "type", "consent", "consultConsent"];
+const REQ = ["regDate", "regLoc", "district", "ds", "name", "nic", "dob", "gender", "lang", "mobile", "address", "business", "category", "type", "consent"];
 function checks(o) {
   const errs = {}, flags = [], missing = REQ.filter((k) => !o[k]);
   if (F("ds").value === OTHER && !o.ds) missing.push("dsOther");
@@ -492,6 +519,7 @@ function checks(o) {
   if (o.nic && !p) errs.nic = "Not a valid NIC: use 12 digits, or 9 digits followed by V or X";
   if (p && o.dob && p.dob !== o.dob) errs.nic = `NIC shows date of birth ${p.dob}; the date entered is ${o.dob}. Check both against the original NIC.`;
   if (o.gnNo && !/^[A-Za-z0-9][A-Za-z0-9 \/\-]{0,19}$/.test(o.gnNo)) errs[o.gnFromList ? "gnNumber" : "gnNoManual"] = "Letters, numbers, / and - only (e.g. 214, 214B, 214/A)";
+  if (o.regDate) { const rd = new Date(o.regDate + "T00:00:00"), td = new Date(); td.setHours(23, 59, 59); if (isNaN(rd)) errs.regDate = "Not a valid date"; else if (rd > td) errs.regDate = "Registration date cannot be in the future"; else if (rd < new Date("2026-01-01T00:00:00")) errs.regDate = "Check the year: registration started in 2026"; }
   if (o.mobile && !mobileOk(o.mobile)) errs.mobile = "Use a Sri Lankan mobile number, 07X XXX XXXX";
   if (o.whatsapp && !/^\+?\d{9,15}$/.test(o.whatsapp.replace(/[\s-]/g, ""))) errs.whatsapp = "Numbers only";
   if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) errs.email = "Not a valid email";
@@ -501,7 +529,7 @@ function checks(o) {
   num("buildingSqft", "Whole number, 0 or more", { int: true }); num("expYears", "Number of years, 0 or more");
   num("exInvest", "Amount must be 0 or more"); num("exTurnover", "Amount must be 0 or more"); num("exProfit", "Enter a number (a loss can be negative)", { allowNeg: true }); num("exYears", "Number of years, 0 or more");
   ["finTotal", "finOwn", "finLoan", "finSarp"].forEach((k) => num(k, "Amount must be 0 or more"));
-  const resErr = (kind, rows) => { const msgs = []; rows.forEach((r, i) => { if (!r.item) msgs.push(`row ${i + 1}: item is empty`); const q = numOf(r.qty); if (q !== null && (isNaN(q) || q < 0)) msgs.push(`row ${i + 1}: quantity must be a number`); if (kind === "rq") { const c = numOf(r.cost); if (c !== null && (isNaN(c) || c < 0)) msgs.push(`row ${i + 1}: cost must be a number`); } }); return msgs.join("; "); };
+  const resErr = (kind, rows) => { const msgs = []; rows.forEach((r, i) => { if (!r.item) msgs.push(`row ${i + 1}: choose an item from the list (or Other (specify) and type it)`); else if (r.item === ITEM_OTHER) msgs.push(`row ${i + 1}: type the item in the Other (specify) box`); else if (!itemOk(r.item)) msgs.push(`row ${i + 1}: "${r.item}" is not on the item list; pick it from the list, or choose Other (specify)`); const q = numOf(r.qty); if (q !== null && (isNaN(q) || q < 0)) msgs.push(`row ${i + 1}: quantity must be a number`); if (kind === "rq") { const c = numOf(r.cost); if (c !== null && (isNaN(c) || c < 0)) msgs.push(`row ${i + 1}: cost must be a number`); } }); return msgs.join("; "); };
   const exE = resErr("ex", o.resEx), rqE = resErr("rq", o.resRq); if (exE) errs.resEx = exE; if (rqE) errs.resRq = rqE;
   if (o.consent === "No") errs.consent = "The applicant must sign the data-use consent form before their details are recorded.";
   const age = o.dob ? ageOn(o.dob) : null;
@@ -539,7 +567,7 @@ form.addEventListener("submit", (e) => {
   const c = checks(o);
   liveChecks();
   $$("input,select,textarea", form).forEach((el) => { if (c.missing.includes(el.name) && el.type !== "radio") el.classList.add("bad"); });
-  if (c.missing.includes("consent")) $("[data-err=consent]").textContent = "Required"; if (c.missing.includes("consultConsent")) $("[data-err=consultConsent]").textContent = "Choose Yes or No";
+  if (c.missing.includes("consent")) $("[data-err=consent]").textContent = "Required";
   if (c.missing.length || Object.keys(c.errs).length) { const first = $(".bad", form) || $("[name=" + c.missing[0] + "]"); if (first && first.focus) first.focus(); return toast(c.missing.length ? `Please complete ${c.missing.length} required field(s), shown in red` : "Please fix the fields shown in red"); }
   const now = new Date().toISOString();
   o.age = c.age; o.flags = c.flags; o.status = c.flags.length ? "Check" : "Complete"; o.formVersion = VERSION;
@@ -553,10 +581,11 @@ form.addEventListener("submit", (e) => {
   toast(wasEdit ? `Record ${o.ref} updated. Download a new backup.` : `Saved: ${o.ref} · ${o.name}${o.status === "Check" ? " (flagged for checking)" : ""}`);
 });
 function resetForm(keepLoc) {
-  const loc = { district: F("district").value, ds: F("ds").value, dsOther: F("dsOther").value, asc: F("asc").value, consentVer: F("consentVer").value };
+  const loc = { district: F("district").value, ds: F("ds").value, dsOther: F("dsOther").value, asc: F("asc").value, consentVer: F("consentVer").value, regDate: F("regDate").value, regLoc: F("regLoc").value };
   form.reset(); F("id").value = ""; setRows("ex", []); setRows("rq", []);
   if (keepLoc) { F("district").value = loc.district; F("dsOther").value = loc.dsOther; fillDS(loc.ds); F("asc").value = loc.asc; F("consentVer").value = loc.consentVer; } else { F("district").value = S.sessDistrict || ""; F("dsOther").value = ""; fillDS(S.sessDS || ""); }
   if (!F("district").value && S.sessDistrict) { F("district").value = S.sessDistrict; fillDS(S.sessDS || ""); }
+  regDefaults(keepLoc ? loc : null);
   editing = false; $("#formTitle").textContent = "New applicant"; $("#cancelEdit").classList.add("hide"); toggles(); liveChecks(); rqTotal();
   $$(".bad", form).forEach((e) => e.classList.remove("bad")); $("[data-err=consent]").textContent = ""; F("name").focus();
 }
@@ -570,7 +599,7 @@ function summaryData() {
   const band = (r) => { const a = r.age ?? ageOn(r.dob, new Date(r.capturedAt)); if (a == null) return "(blank)"; if (a < S.ageMin || a > S.ageMax) return `Outside ${S.ageMin}–${S.ageMax}`; return a <= 24 ? "18–24" : a <= 29 ? "25–29" : "30–35"; };
   return {
     total: recs.length, check: recs.filter((r) => r.status === "Check").length, typedGn: recs.filter((r) => r.district && r.ds && r.gnFromList === false).length,
-    groups: [["District", cnt((r) => r.district)], ["DS division", cnt((r) => `${r.district} / ${r.ds}`)], ["Business category", cnt((r) => r.category)], ["Type of business", cnt((r) => r.type)], ["Gender", cnt((r) => r.gender)], ["Age band", cnt(band)], ["Preferred language", cnt((r) => r.lang)], ["Indo-Lanka consultancy consent", cnt((r) => r.consultConsent)], ["Captured by", cnt((r) => r.capturedBy)]],
+    groups: [["District", cnt((r) => r.district)], ["DS division", cnt((r) => `${r.district} / ${r.ds}`)], ["Business category", cnt((r) => r.category)], ["Type of business", cnt((r) => r.type)], ["Gender", cnt((r) => r.gender)], ["Age band", cnt(band)], ["Preferred language", cnt((r) => r.lang)], ["Registration location", cnt((r) => r.regLoc)], ["Registration date", cnt((r) => r.regDate)], ["Captured by", cnt((r) => r.capturedBy)]],
   };
 }
 function renderSummary() {
@@ -589,7 +618,7 @@ function renderList() {
 $("#search").oninput = renderList;
 
 // ---------- export ----------
-const COLS = [["ref", "Capture ref"], ["district", "District"], ["ds", "DS division"], ["dsFromList", "DS from audit list"], ["gnNo", "GN number"], ["gnName", "GN name"], ["gnFromList", "GN from audit list"], ["asc", "Agrarian Service Centre"], ["name", "Full name (as on NIC)"], ["nic", "NIC number"], ["dob", "Date of birth"], ["age", "Age at capture"], ["gender", "Gender"], ["lang", "Preferred language"], ["edu", "Education qualification"], ["mobile", "Mobile number"], ["whatsapp", "WhatsApp number"], ["email", "Email"], ["address", "Permanent address"], ["business", "Proposed agribusiness"], ["category", "Business category"], ["categoryFromList", "Category from list"], ["subcat", "Sub-category"], ["type", "Type of business"], ["bizReg", "Business registered"], ["bizRegNo", "Business registration number"], ["bizRegAuth", "Registering authority"], ["landOwn", "Land / building ownership"], ["landOther", "Ownership (other)"], ["landExtent", "Land extent (acres)"], ["buildingSqft", "Building / structure size (sq ft)"], ["expYears", "Related experience (years)"], ["expText", "Related experience"], ["assets", "Other assets"], ["exName", "Existing business name"], ["exBrand", "Brand name"], ["exAddress", "Existing business address"], ["exTel", "Existing business telephone"], ["exSector", "Existing business sector"], ["exInvest", "Existing investment (LKR)"], ["exTurnover", "Annual turnover (LKR)"], ["exProfit", "Annual net profit (LKR)"], ["exYears", "Years in operation"], ["exProfitable", "Profitable"], ["exProducts", "Products"], ["finTotal", "Plan: total investment (LKR)"], ["finOwn", "Plan: own contribution (LKR)"], ["finLoan", "Plan: bank loan (LKR)"], ["finSarp", "Plan: SARP contribution (LKR)"], ["resExText", "Existing resources (description)"], ["nExRes", "Existing resources (rows)"], ["resRqText", "Required resources (description)"], ["nRqRes", "Required resources (rows)"], ["consent", "Data-use consent signed"], ["consentRef", "Consent form ref"], ["consentVer", "Consent form version"], ["consultConsent", "Indo-Lanka consultancy consent"], ["nicSeen", "Original NIC seen"], ["nicCopy", "NIC copy collected"], ["remarks", "Remarks"], ["status", "Capture status"], ["flags", "Points to check"], ["device", "Device"], ["capturedBy", "Captured by"], ["venue", "Venue / session"], ["capturedAt", "Captured at"], ["updatedAt", "Last updated"], ["formVersion", "Form version"]];
+const COLS = [["ref", "Capture ref"], ["regDate", "Registration date"], ["regLoc", "Registration location (DS division)"], ["district", "District"], ["ds", "DS division"], ["dsFromList", "DS from audit list"], ["gnNo", "GN number"], ["gnName", "GN name"], ["gnFromList", "GN from audit list"], ["asc", "Agrarian Service Centre"], ["name", "Full name (as on NIC)"], ["nic", "NIC number"], ["dob", "Date of birth"], ["age", "Age at capture"], ["gender", "Gender"], ["lang", "Preferred language"], ["edu", "Education qualification"], ["mobile", "Mobile number"], ["whatsapp", "WhatsApp number"], ["email", "Email"], ["address", "Permanent address"], ["business", "Proposed agribusiness"], ["category", "Business category"], ["categoryFromList", "Category from list"], ["subcat", "Sub-category"], ["type", "Type of business"], ["bizReg", "Business registered"], ["bizRegNo", "Business registration number"], ["bizRegAuth", "Registering authority"], ["landOwn", "Land / building ownership"], ["landOther", "Ownership (other)"], ["landExtent", "Land extent (acres)"], ["buildingSqft", "Building / structure size (sq ft)"], ["expYears", "Related experience (years)"], ["expText", "Related experience"], ["assets", "Other assets"], ["exName", "Existing business name"], ["exBrand", "Brand name"], ["exAddress", "Existing business address"], ["exTel", "Existing business telephone"], ["exSector", "Existing business sector"], ["exInvest", "Existing investment (LKR)"], ["exTurnover", "Annual turnover (LKR)"], ["exProfit", "Annual net profit (LKR)"], ["exYears", "Years in operation"], ["exProfitable", "Profitable"], ["exProducts", "Products"], ["finTotal", "Plan: total investment (LKR)"], ["finOwn", "Plan: own contribution (LKR)"], ["finLoan", "Plan: bank loan (LKR)"], ["finSarp", "Plan: SARP contribution (LKR)"], ["resExText", "Existing resources (description)"], ["nExRes", "Existing resources (rows)"], ["resRqText", "Required resources (description)"], ["nRqRes", "Required resources (rows)"], ["consent", "Data-use consent signed"], ["consentRef", "Consent form ref"], ["consentVer", "Consent form version"], ["nicSeen", "Original NIC seen"], ["nicCopy", "NIC copy collected"], ["remarks", "Remarks"], ["status", "Capture status"], ["flags", "Points to check"], ["device", "Device"], ["capturedBy", "Captured by"], ["venue", "Venue / session"], ["capturedAt", "Captured at"], ["updatedAt", "Last updated"], ["formVersion", "Form version"]];
 const NUMCOLS = new Set(["age", "landExtent", "buildingSqft", "expYears", "exInvest", "exTurnover", "exProfit", "exYears", "finTotal", "finOwn", "finLoan", "finSarp", "nExRes", "nRqRes", "formVersion"]);
 function val(r, k) { let v = k === "nExRes" ? (r.resEx || []).length : k === "nRqRes" ? (r.resRq || []).length : k === "age" ? (r.age ?? ageOn(r.dob, new Date(r.capturedAt))) : r[k]; if (Array.isArray(v)) v = v.join(" | "); if (typeof v === "boolean") v = v ? "Yes" : "No"; if (k === "capturedAt" || k === "updatedAt") v = v ? new Date(v).toLocaleString("en-GB") : ""; return v ?? ""; }
 const cellOf = (k, v) => { if ((NUMCOLS.has(k) || k === "qty" || k === "cost") && v !== "" && v !== null) { const n = numOf(v); if (n !== null && !isNaN(n)) return n; } return String(v ?? ""); };
@@ -693,7 +722,7 @@ function blankFormHtml() {
   @page{size:A4;margin:0}@media print{button{display:none}}</style></head><body>
   <button onclick="print()" style="float:right;padding:8px 14px">Print</button>
   <h1>SARP YED: pre-registration (paper form)</h1><div class="small">Use only if the laptop is not available. Enter into the capture form later. Fields marked * are required.</div>
-  <div class="row"><div>${L("Capture ref (filled when entered)")}</div><div>${L("Date")}</div><div>${L("Captured by")}</div></div>
+  <div class="row"><div>${L("Capture ref (filled when entered)")}</div><div>${L("Registration date *")}</div><div>${L("Registration location (DS division) *")}</div><div>${L("Captured by")}</div></div>
   <h2>Location</h2><div class="row"><div>${L("District *")}</div><div>${L("DS division *")}</div></div><div class="row"><div>${L("GN division name *")}</div><div>${L("GN number")}</div><div>${L("Agrarian Service Centre")}</div></div>
   <h2>Personal details</h2>${L("Full name as on NIC *")}<div class="row"><div>${L("NIC number *")}</div><div>${L("Date of birth *")}</div></div>
   <div>Gender *: ${B(["Female", "Male", "Other", "Prefer not to say"])}</div><div>Preferred language *: ${B(["Sinhala", "Tamil", "English"])}</div>
@@ -704,9 +733,8 @@ function blankFormHtml() {
   <div>Land ownership: ${B(["Owned", "Leased", "Family-owned", "Other"])}</div><div class="row"><div>${L("Land extent (acres)")}</div><div>${L("Building size (sq ft)")}</div><div>${L("Experience (years)")}</div></div>${L("Experience (describe)")}
   <h2>Existing business (scale-up only)</h2><div class="row"><div>${L("Business name")}</div><div>${L("Brand")}</div><div>${L("Sector")}</div></div><div class="row"><div>${L("Investment to date (LKR)")}</div><div>${L("Annual turnover (LKR)")}</div><div>${L("Annual net profit (LKR)")}</div></div>
   <h2>Proposed financial plan (LKR)</h2><div class="row"><div>${L("Total investment")}</div><div>${L("Own contribution")}</div><div>${L("Bank loan")}</div><div>${L("SARP contribution")}</div></div>
-  <h2>Resources</h2><table><tr><th>Existing: item</th><th>Qty</th><th>Unit</th><th>Condition</th><th>Required: item</th><th>Qty</th><th>Est. cost (LKR)</th><th>Priority</th></tr>${"<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>".repeat(3)}</table>
-  <h2>Consent</h2><div>1. Data-use consent form signed *: ${B(["Yes"])} Form serial: ______________ <span class="small">(no signature = do not record details)</span></div>
-  <div>2. Indo-Lanka consultancy consent (proposal drafting and related services by Indo-Lanka Greenhouse and Agri Solutions) *: ${B(["Yes", "No"])} <span class="small">No does not stop registration.</span></div>
+  <h2>Resources</h2><div class="small">Write items as on the item list (e.g. Water pump, Drip irrigation kit, Dairy cows); write "Other:" and the item if it is not on the list.</div><table><tr><th>Existing: item</th><th>Qty</th><th>Unit</th><th>Condition</th><th>Required: item</th><th>Qty</th><th>Est. cost (LKR)</th><th>Priority</th></tr>${"<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>".repeat(3)}</table>
+  <h2>Consent</h2><div>Data-use consent form signed *: ${B(["Yes"])} Form serial: ______________ <span class="small">(no signature = do not record details)</span></div>
   <div>${B(["Original NIC seen", "NIC copy collected"])}</div>${L("Remarks")}
   <div class="row" style="margin-top:14px"><div>${L("Applicant signature")}</div><div>${L("Captured by (signature)")}</div></div>
   </body></html>`;
@@ -770,7 +798,7 @@ function refresh() {
 }
 
 // ---------- init ----------
-fillDistricts(); fillCats(); toggles();
+fillDistricts(); fillCats(); regDefaults(null); toggles();
 const draft = load(DRAFT, null); if (draft && ["name", "nic", "mobile", "business"].some((k) => draft[k])) { setForm(draft); toast("Unsaved entry restored"); }
 if (!F("district").value && S.sessDistrict) { F("district").value = S.sessDistrict; fillDS(S.sessDS || ""); }
 refresh(); liveChecks();

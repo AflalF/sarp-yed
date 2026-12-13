@@ -6,7 +6,7 @@ const newPage=async(vp={width:1366,height:900})=>{const ctx=await b.newContext({
 let p=await newPage();
 // ---- site structure
 let r=await p.goto(BASE);ok('S-01','Site','Main page loads (HTTP 200) and is the demo',r.status()===200&&(await p.title())==='SARP YED Demo',r.status()+' '+await p.title());
-for(const [id,path,title] of [['S-02','demo/sarp-yed-demo.html','SARP YED Demo'],['S-03','capture-form/SARP_YED_Data_Capture.html','SARP YED: Applicant Data Capture (v2)']]){const q=await newPage();const rr=await q.goto(BASE+path);ok(id,'Site',`Old address still works: /${path}`,rr.status()===200&&(await q.title())===title,rr.status());await q.context().close();}
+for(const [id,path,title] of [['S-02','demo/sarp-yed-demo.html','SARP YED Demo'],['S-03','capture-form/SARP_YED_Data_Capture.html','SARP YED: Applicant Data Capture (v3)']]){const q=await newPage();const rr=await q.goto(BASE+path);ok(id,'Site',`Old address still works: /${path}`,rr.status()===200&&(await q.title())===title,rr.status());await q.context().close();}
 const nf=await p.request.get(BASE+'nope.html');ok('S-04','Site','Unknown address returns 404 (no accidental files)',nf.status()===404,nf.status());
 const roles={FO:true,ST:true,MG:true,AD:true,FL:false,RV:false,SL:false,GO:false,PMU:false};let bad=[];
 for(const [k,v] of Object.entries(roles)){await p.selectOption('#roleSel',k);await p.waitForTimeout(60);const has=(await p.locator('[data-nav="capture"]').count())>0;if(has!==v)bad.push(k);}
@@ -20,7 +20,7 @@ ok('S-09','Embedded form','Online-copy note shows inside the demo, with a workin
 await f.fill('#sCapturer','QA Capturer');await f.fill('#sDevice','W1');await f.selectOption('#sDist','Vavuniya');await f.selectOption('#sDS','Vavuniya South');await f.click('#saveSetup');await p.waitForTimeout(200);
 ok('S-10','Embedded form','Session setup works inside the demo; location pre-filled',await f.inputValue('[name=ds]')==='Vavuniya South');
 const people=[['Embedded One','200012345678','0771112221'],['Embedded Two','199935012345','0762223332'],['Embedded Three','199812300456','0753334443']];
-for(const [n,nic,mob] of people){await f.selectOption('[name=gn]',{index:2});await f.fill('[name=gnNumber]','214');await f.fill('[name=name]',n);await f.fill('[name=nic]',nic);await f.selectOption('[name=gender]','Female');await f.selectOption('[name=lang]','Tamil');await f.fill('[name=mobile]',mob);await f.fill('[name=address]','1 Lake Rd');await f.fill('[name=business]','Mushroom unit');await f.selectOption('[name=category]','Mushroom production');await f.selectOption('[name=type]','Start-up');await f.check('[name=consent][value=Yes]');await f.check('[name=consultConsent][value=Yes]');await f.check('[name=nicSeen]');await f.click('button[type=submit]');await p.waitForTimeout(150);}
+for(const [n,nic,mob] of people){await f.selectOption('[name=gn]',{index:2});await f.fill('[name=gnNumber]','214');await f.fill('[name=name]',n);await f.fill('[name=nic]',nic);await f.selectOption('[name=gender]','Female');await f.selectOption('[name=lang]','Tamil');await f.fill('[name=mobile]',mob);await f.fill('[name=address]','1 Lake Rd');await f.fill('[name=business]','Mushroom unit');await f.selectOption('[name=category]','Mushroom production');await f.selectOption('[name=type]','Start-up');await f.check('[name=consent][value=Yes]');await f.selectOption('[name=regLoc]','Vavuniya South');await f.check('[name=nicSeen]');await f.click('button[type=submit]');await p.waitForTimeout(150);}
 ok('S-11','Embedded form','3 applicants saved one by one inside the demo',(await f.textContent('#cnt')).startsWith('3 / 85'),await f.textContent('#cnt'));
 await f.click('nav button[data-tab=export]');
 let [d]=await Promise.all([p.waitForEvent('download'),f.click('#expXlsx')]);await d.saveAs(OUT+'embedded.xlsx');ok('S-12','Embedded form','Excel download works from inside the demo',fs.statSync(OUT+'embedded.xlsx').size>2000);
@@ -31,7 +31,7 @@ const prev=await p.textContent('#impPreview');ok('S-14','End to end','Demo impor
 const before=await p.evaluate(()=>DB.apps.length);await p.click('#impGo');await p.click('#keyBtn');await p.waitForTimeout(800);
 const imp=await p.evaluate(n=>DB.apps.slice(n),before);ok('S-15','End to end','Captured applicants arrive in the system with capture refs W1-001..003',imp.length===3&&imp.map(a=>a.captureRef).join()==='W1-001,W1-002,W1-003'&&imp.every(a=>a.gnNo==='214'),JSON.stringify(imp.map(a=>[a.captureRef,a.status,a.gnNo])));
 await p.selectOption('#roleSel','MG');await p.evaluate(id=>{ui.view='app';ui.app=id;ui.tab='overview';render();},imp[0].rec);const ov=await p.textContent('main');
-ok('S-16','End to end','Imported record shows capture reference, GN number and consultancy answer',/W1-001/.test(ov)&&/214 – /.test(ov)&&/consultancy ✓ Yes/.test(ov));
+ok('S-16','End to end','Imported record shows capture reference, GN number, registration location and no consultancy answer',/W1-001/.test(ov)&&/214 – /.test(ov)&&/Vavuniya South \(DS division\)/.test(ov)&&!/consultancy/i.test(ov),ov.slice(0,300));
 ok('S-17','Quality','No JavaScript errors in the whole session',p.errs.length===0,p.errs.slice(0,3).join(';'));
 ok('S-18','Quality','No requests to outside websites (works offline, nothing leaks)',p.ext.length===0,p.ext.slice(0,3).join(','));
 // ---- mobile

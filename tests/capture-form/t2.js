@@ -23,11 +23,12 @@ ok('DOB auto-filled from NIC',await p.inputValue('[name=dob]')==='2000-05-02');
 ok('Gender NOT auto-filled from NIC',await p.inputValue('[name=gender]')==='');
 ok('Age shown read-only beside DOB',(await p.inputValue('[name=ageShow]')).endsWith('years')&&await p.$eval('[name=ageShow]',e=>e.readOnly));
 await fillReq({gender:'Male',lang:'Tamil',mobile:'0771234567',address:'1 Main St',business:'Dairy',category:'Livestock',type:'Start-up',consent:'Yes',nicSeen:true});
-await p.click('button[type=submit]');ok('Blocked without GN and consultancy answer',(await T()).includes('required'),await T());
-ok('Consultancy consent marked',(await p.textContent('[data-err=consultConsent]')).includes('Choose'));
+await p.click('button[type=submit]');ok('Blocked without GN and registration location',(await T()).includes('required'),await T());
+ok('Registration location marked red; date defaults to today',await p.$eval('[name=regLoc]',e=>e.classList.contains('bad'))&&(await p.inputValue('[name=regDate]'))===new Date().toLocaleDateString('en-CA'));
+ok('No Indo-Lanka consultancy question on the form',(await p.locator('[name=consultConsent]').count())===0);
 ok('Manual GN name marked red',await p.$eval('[name=gnNameManual]',e=>e.classList.contains('bad')));
-await fillReq({gnNoManual:'214',gnNameManual:'Nedunkulam',consultConsent:'No'});await p.click('button[type=submit]');
-const t1=await T();ok('Saves with only required fields; consultancy No allowed (edu, land, experience optional)',t1.includes('Saved: L1-001'),t1);
+await fillReq({gnNoManual:'214',gnNameManual:'Nedunkulam',regLoc:'Vavuniya South'});await p.click('button[type=submit]');
+const t1=await T();ok('Saves with only required fields (edu, land, experience, WhatsApp, email optional)',t1.includes('Saved: L1-001'),t1);
 ok('Typed GN flagged for checking',t1.includes('flagged'));
 ok('District and DS kept for next entry',await p.inputValue('[name=district]')==='Vavuniya'&&await p.inputValue('[name=ds]')==='Vavuniya South');
 // GN list load
@@ -43,20 +44,20 @@ ok('Manual GN hidden when list loaded',!(await p.isVisible('[name=gnNoManual]'))
 await p.selectOption('[name=ds]','__other__');ok('DS Other falls back to typed GN',await p.isVisible('[name=gnNameManual]'));
 await p.selectOption('[name=ds]','Vavuniya South');
 // full record with new sections
-await fillReq({gn:'215|Poovarasankulam',name:'Full Record',nic:'199935012345',gender:'Female',lang:'Tamil',mobile:'0762222222',address:'2 Lake Rd',business:'Greenhouse chillies',category:'Protected agriculture',type:'Scale-up',consent:'Yes',consultConsent:'Yes',nicSeen:true});
+await fillReq({gn:'215|Poovarasankulam',name:'Full Record',nic:'199935012345',gender:'Female',lang:'Tamil',mobile:'0762222222',address:'2 Lake Rd',business:'Greenhouse chillies',category:'Protected agriculture',type:'Scale-up',consent:'Yes',nicSeen:true});
 ok('Scale-up section shown',await p.isVisible('#scaleCard'));
 await p.selectOption('[name=bizReg]','Yes');ok('Registration number and authority shown when Yes',await p.isVisible('[name=bizRegNo]')&&await p.isVisible('[name=bizRegAuth]'));
 await fillReq({resExText:'2 cows and a shed, dug well',resRqText:'Polytunnel 20 x 8 m, drip kit',exBrand:'Lake Fresh',finTotal:'2,000,000',finOwn:'300000',finLoan:'700000',finSarp:'950000'});
 await p.click('[data-addrow=ex]');await p.click('[data-addrow=ex]');await p.click('[data-addrow=ex]');
 let rows=await p.$$('#resEx tr');ok('Add rows to existing resources',rows.length===3);
 const fillRow=async(sel,i,vals)=>{const ins=await p.$$(`${sel} tr:nth-child(${i}) [data-k]`);for(let j=0;j<vals.length;j++){if(vals[j]===null)continue;const tag=await ins[j].evaluate(e=>e.tagName);if(tag==='SELECT')await ins[j].selectOption(vals[j]);else await ins[j].fill(vals[j]);}};
-await fillRow('#resEx',1,['Water pump','1','Nos','Good','2 HP']);await fillRow('#resEx',2,['Land','abc','acres','','']);
+await fillRow('#resEx',1,['Water pump','1','Nos','Good','2 HP']);await fillRow('#resEx',2,['Agricultural land','abc','acres','','']);
 await p.click('#resEx tr:nth-child(3) [data-delrow]');ok('Delete a resource row',(await p.$$('#resEx tr')).length===2);
 await p.click('[data-addrow=rq]');await p.click('[data-addrow=rq]');
-await fillRow('#resRq',1,['Polytunnel','1','Nos','1,200,000','High','']);await fillRow('#resRq',2,['Drip kit','2','set','150000','Medium','']);
+await fillRow('#resRq',1,['Greenhouse / polytunnel','1','Nos','1,200,000','High','']);await fillRow('#resRq',2,['Drip irrigation kit','2','set','150000','Medium','']);
 ok('Required resources total shown',(await p.textContent('#rqTotal')).includes('1,350,000'),await p.textContent('#rqTotal'));
 await p.click('button[type=submit]');ok('Bad resource quantity blocks save',(await p.textContent('#resExErr')).includes('row 2'),await p.textContent('#resExErr'));
-await fillRow('#resEx',2,['Land','0.5','acres','Owned','']);
+await fillRow('#resEx',2,['Agricultural land','0.5','acres','Owned','']);
 const fl=await p.textContent('#flags');ok('Financial plan mismatch flagged',fl.includes('own + loan + SARP'));ok('SARP above LKR 900,000 flagged',fl.includes('900,000'));ok('Registered but no number flagged',fl.includes('registration number'));
 await p.click('button[type=submit]');ok('Full record saves (flagged)',(await T()).includes('Saved: L1-002'),await T());
 // list + edit
@@ -97,7 +98,7 @@ const c3=await b.newContext({acceptDownloads:true});const m=await c3.newPage();m
 await m.goto(URL);await m.evaluate(()=>{localStorage.setItem('sarp-yed-capture-v1',JSON.stringify({records:[{id:'L1-old',ref:'L1-001',nic:'200012345678',name:'Old',dob:'2000-05-02',gn:'Old GN text',aiConsent:'Yes',status:'Complete',flags:[],capturedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),district:'Vavuniya',ds:'Vavuniya'}],seq:1}));localStorage.setItem('sarp-yed-capture-setup-v1',JSON.stringify({capturer:'Old user',device:'L1',target:85}));});
 await m.reload();await m.click('nav button[data-tab=list]');const lt=await m.textContent('#rows');
 const [d3]=await Promise.all([m.waitForEvent('download'),(async()=>{await m.click('nav button[data-tab=export]');await m.click('#expJson');await m.click('#mYes');})()]);const mig=JSON.parse(fs.readFileSync(await d3.path(),'utf8')).records[0];
-ok('Version-1 records migrate: old consent removed, flagged, GN kept',lt.includes('Needs check')&&lt.includes('Old GN text')&&!('aiConsent' in mig)&&mig.consultConsent===''&&mig.flags.some(f=>f.includes('consultancy')),JSON.stringify(mig));
+ok('Version-1 records migrate: old consent removed, GN kept, registration date from capture date',lt.includes('Old GN text')&&!('aiConsent' in mig)&&mig.regDate&&mig.regDate.length===10,JSON.stringify(mig));
 ok('Old setup (name, device) carried over',await m.evaluate(()=>!document.querySelector('#tab-setup').classList.contains('hide'))===false);
 // no AI wording anywhere
 const html=fs.readFileSync(require('path').resolve(__dirname,'../../capture-form/SARP_YED_Data_Capture.html'),'utf8');ok('No applicant-facing AI wording',!/\bAI\b|artificial/i.test(html.replace(/aiConsent/g,'')));

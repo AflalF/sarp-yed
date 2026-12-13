@@ -16,7 +16,7 @@ await p.selectOption('[name=ds]','Maho');let g=await opts('gn');ok('Maho GN list
 await p.selectOption('[name=district]','Vavuniya');await p.selectOption('[name=ds]','Vavuniya South');g=await opts('gn');ok('Vavuniya South: 14 GN + Other',g.length===15,g.length);
 ok('GN manual fields hidden while list GN chosen',!(await p.isVisible('[name=gnNameManual]')));
 const fill=async(o)=>{for(const[k,v]of Object.entries(o)){const el=await p.$(`[name="${k}"]`);const t=await el.evaluate(e=>e.tagName+'|'+e.type);if(t.startsWith('SELECT'))await p.selectOption(`[name="${k}"]`,v);else if(t.endsWith('radio'))await p.check(`[name="${k}"][value="${v}"]`);else if(t.endsWith('checkbox')){if(v)await p.check(`[name="${k}"]`);}else await p.fill(`[name="${k}"]`,v);}};
-const base={name:'List Person',nic:'200012345678',gender:'Male',lang:'Tamil',mobile:'0771234567',address:'1 Main',business:'Dairy',category:'Livestock',type:'Start-up',consent:'Yes',consultConsent:'Yes',nicSeen:true};
+const base={name:'List Person',nic:'200012345678',gender:'Male',lang:'Tamil',mobile:'0771234567',address:'1 Main',business:'Dairy',category:'Livestock',type:'Start-up',consent:'Yes',regLoc:'Vavuniya South',nicSeen:true};
 await p.selectOption('[name=gn]',{index:1});
 const gv=await p.inputValue('[name=gn]');
 await fill(base);await p.click('button[type=submit]');let t=await T();ok('Record with audit DS and GN saves without flag',t.includes('Saved: L1-001')&&!t.includes('flagged'),t+' gn='+gv);
