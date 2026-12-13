@@ -1,0 +1,387 @@
+[
+ {
+  "id": "DB-01",
+  "area": "Live database: roles and rules",
+  "name": "New sign-up gets a profile with no role and no access",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-02",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer registers in own district; server issues record R000001 and ID SARP-VAV-0001",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-03",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer cannot register outside own district",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-04",
+  "area": "Live database: roles and rules",
+  "name": "Location that does not match the master data is refused",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-05",
+  "area": "Live database: roles and rules",
+  "name": "Registered record without a GND is refused",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-06",
+  "area": "Live database: roles and rules",
+  "name": "Draft without a location is accepted and gets no beneficiary ID",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-07",
+  "area": "Live database: roles and rules",
+  "name": "A new record cannot start at a later status",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-08",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer cannot do the Senior Team verification",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-09",
+  "area": "Live database: roles and rules",
+  "name": "Edit based on an out-of-date copy is refused",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-10",
+  "area": "Live database: roles and rules",
+  "name": "Up-to-date edit is saved and the version goes to 2",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-11",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer can add to but not read the audit log",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-12",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer cannot change settings or the location master data",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-13",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer cannot give themselves another role",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-14",
+  "area": "Live database: roles and rules",
+  "name": "Internal database functions cannot be called directly",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-15",
+  "area": "Live database: roles and rules",
+  "name": "Field Officer in another district cannot see or change the record",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-16",
+  "area": "Live database: roles and rules",
+  "name": "Senior Team sees records in all districts",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-17",
+  "area": "Live database: roles and rules",
+  "name": "Same NIC in another district goes to eligibility review, no ID",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-18",
+  "area": "Live database: roles and rules",
+  "name": "Senior Team verifies a registered record",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-19",
+  "area": "Live database: roles and rules",
+  "name": "District cannot change once the beneficiary ID is issued",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-20",
+  "area": "Live database: roles and rules",
+  "name": "Ministry sees only Senior-Team-verified records",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-21",
+  "area": "Live database: roles and rules",
+  "name": "Ministry records its screening decision",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-22",
+  "area": "Live database: roles and rules",
+  "name": "Ministry cannot touch unverified records",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-23",
+  "area": "Live database: roles and rules",
+  "name": "Ministry cannot register applicants",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-24",
+  "area": "Live database: roles and rules",
+  "name": "Freelancer sees no records until one is assigned to them",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-25",
+  "area": "Live database: roles and rules",
+  "name": "Manager reads the audit log; entries carry the server-stamped name and role",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-26",
+  "area": "Live database: roles and rules",
+  "name": "Audit log cannot be edited or deleted",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-27",
+  "area": "Live database: roles and rules",
+  "name": "Only the System Administrator can change settings (Manager refused)",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-28",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator does not see applicant personal data",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-29",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator can change settings",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-30",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator cannot remove their own access",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-31",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator activates another user",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-32",
+  "area": "Live database: roles and rules",
+  "name": "System Administrator can reload location master data",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-33",
+  "area": "Live database: roles and rules",
+  "name": "Account without access sees nothing and cannot register",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "DB-34",
+  "area": "Live database: roles and rules",
+  "name": "Visitors who are not signed in cannot read any table",
+  "result": "PASS",
+  "detail": "Run on the live database as real signed-in roles; rolled back (tests/db/rules_qa.sql)"
+ },
+ {
+  "id": "LV-01",
+  "area": "Live website",
+  "name": "System Administrator signs in at sarp-yed.vercel.app with own account; menu shows Dashboard, New registration, Audit log, Data capture form, Import capture, Backup and export, Users, Settings; no role switcher",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-02",
+  "area": "Live website",
+  "name": "First administrator sign-in loaded the location master into the database: 1,608 GNDs, 61 DS divisions, 35 aliases",
+  "result": "PASS",
+  "detail": "Checked in the database"
+ },
+ {
+  "id": "LV-03",
+  "area": "Live website",
+  "name": "Users screen lists accounts with role, district and active controls",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-04",
+  "area": "Live website",
+  "name": "Settings shows the location master from the database (source: SARP YED database)",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-05",
+  "area": "Live website",
+  "name": "Session setup saves and is required before the registration form",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-06",
+  "area": "Live website",
+  "name": "District \u2192 DS \u2192 GND cascade reads the database master; SARP code fills in and is read-only",
+  "result": "PASS",
+  "detail": "Vavuniya South \u2192 14 GNDs; Asikulam \u2192 VAU01"
+ },
+ {
+  "id": "LV-07",
+  "area": "Live website",
+  "name": "Empty registration is refused with the list of required fields; nothing is saved",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-08",
+  "area": "Live website",
+  "name": "Complete registration saves to the database; server issues record R000009 and ID SARP-VAV-0001; audit stamped with the user's name and role",
+  "result": "PASS",
+  "detail": "Test record removed afterwards; ID counter reset"
+ },
+ {
+  "id": "LV-09",
+  "area": "Live website",
+  "name": "Data capture form opens inside the system (security headers allow it)",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-10",
+  "area": "Live website",
+  "name": "Backup page offers a copy of visible records; restore and clear-all are not offered in the live system",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-11",
+  "area": "Live website",
+  "name": "indo-lanka.net serves the system over https with a valid certificate; www.indo-lanka.net redirects to it",
+  "result": "PASS",
+  "detail": "DNS: A 76.76.21.21, www CNAME cname.vercel-dns.com"
+ },
+ {
+  "id": "LV-12",
+  "area": "Live website",
+  "name": "Demo (/demo/) and offline capture form still served",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-13",
+  "area": "Live website",
+  "name": "Found and fixed: Field Officer dashboard always said 'Your district: Vavuniya'",
+  "result": "FIXED",
+  "detail": "Now shows the signed-in officer's district"
+ },
+ {
+  "id": "LV-14",
+  "area": "Live website",
+  "name": "Found and fixed: live pages said records are 'in this browser'; Settings said 'demo defaults'; backup page claimed automatic backups",
+  "result": "FIXED",
+  "detail": "Wording corrected"
+ },
+ {
+  "id": "LV-15",
+  "area": "Live website",
+  "name": "Found and fixed: 'Captured by' in Session setup was blank for signed-in users",
+  "result": "FIXED",
+  "detail": "Pre-filled with the signed-in name"
+ },
+ {
+  "id": "LV-16",
+  "area": "Live website",
+  "name": "Found and fixed: audit entry for a new registration showed a temporary number instead of the beneficiary ID",
+  "result": "FIXED",
+  "detail": "Mapped to the server-issued ID"
+ },
+ {
+  "id": "LV-17",
+  "area": "Live website",
+  "name": "Found and fixed: header logos were kept per browser",
+  "result": "FIXED",
+  "detail": "Stored in the database for all users"
+ },
+ {
+  "id": "LV-18",
+  "area": "Live security",
+  "name": "Database security check: internal functions revoked; remaining callable functions are the ones row-level security needs",
+  "result": "PASS",
+  "detail": "Supabase advisor"
+ },
+ {
+  "id": "LV-19",
+  "area": "Live security",
+  "name": "Leaked-password protection (HaveIBeenPwned) is off",
+  "result": "OPEN",
+  "detail": "Supabase Pro plan feature; recommended"
+ },
+ {
+  "id": "LV-20",
+  "area": "Live security",
+  "name": "Automatic daily database backups are not available on the free plan",
+  "result": "OPEN",
+  "detail": "Upgrade to Supabase Pro or download a copy weekly"
+ },
+ {
+  "id": "LV-21",
+  "area": "Live website",
+  "name": "Sign-in as each other role (FO, ST, MIN, FL, \u2026) through the browser",
+  "result": "NOT RUN",
+  "detail": "No staff accounts exist yet; the same rules were tested in the database (DB-01 to DB-34)"
+ }
+]
