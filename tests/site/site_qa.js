@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 const BASE='http://localhost:8766/sarp-yed/';const OUT=__dirname+'/out/';fs.mkdirSync(OUT,{recursive:true});
 const res=[];const ok=(id,area,n,c,d='')=>{res.push({id,area,name:n,result:c?'PASS':'FAIL',detail:c?'':String(d)});console.log(id,c?'PASS':'FAIL',n,c?'':String(d));};
 (async()=>{const b=await chromium.launch();
-const newPage=async(vp={width:1366,height:900})=>{const ctx=await b.newContext({viewport:vp,acceptDownloads:true});const p=await ctx.newPage();p.errs=[];p.ext=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.errs.push(m.text())});p.on('dialog',d=>d.accept());p.on('request',r=>{const u=r.url();if(!u.startsWith('http://localhost:8766')&&!u.startsWith('data:')&&!u.startsWith('blob:'))p.ext.push(u)});return p;};
+const newPage=async(vp={width:1366,height:900},live=false)=>{const ctx=await b.newContext({viewport:vp,acceptDownloads:true});if(!live)await ctx.route('**/config.js',r=>r.fulfill({status:404,body:''}));const p=await ctx.newPage();p.errs=[];p.ext=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.errs.push(m.text())});p.on('dialog',d=>d.accept());p.on('request',r=>{const u=r.url();if(!u.startsWith('http://localhost:8766')&&!u.startsWith('data:')&&!u.startsWith('blob:'))p.ext.push(u)});return p;};
 let p=await newPage();
 // ---- site structure
 const DEMO=BASE+'demo/sarp-yed-demo.html';
@@ -13,6 +13,13 @@ const ro=await q.$$eval('#roleSel option',o=>o.map(x=>x.textContent));ok('S-25',
 await q.evaluate(()=>{DB.apps.push({rec:'R00001',id:'SARP-VAV-0001',name:'Pilot Person',status:'REG',district:'VAV',ds:'Vavuniya',gn:'x',history:[],minLog:[],docs:{}});save();});
 const d1=await q.context().newPage();await d1.goto(DEMO);await d1.waitForTimeout(200);const demoN=await d1.evaluate(()=>DB.apps.length);const leak=await d1.evaluate(()=>DB.apps.some(a=>a.name==='Pilot Person'));
 ok('S-26','Pilot','Demo (/demo/) keeps its 31 sample records and never sees pilot records',demoN===31&&!leak&&(await d1.title())==='SARP YED Demo',demoN);
+{const q=await newPage(undefined,true);const rr=await q.goto(BASE);await q.waitForTimeout(1500);const t=await q.textContent('main');
+ok('S-28','Live','With config.js the main page runs the live database mode: sign-in screen, no records or menu before sign-in, no role switcher, vendored Supabase library (no CDN)',rr.status()===200&&/Sign in/.test(t)&&/Create an account/.test(t)&&(await q.$$('[data-nav]')).length===0&&(await q.$eval('#roleSel',e=>e.hidden))&&(await q.evaluate(()=>typeof supabase==='object'&&CLOUD===true))&&q.errs.length===0,q.errs.join('|')||t.slice(0,120));
+await q.fill('#aEmail','not-an-email');await q.click('#aGo');await q.waitForTimeout(200);
+ok('S-29','Live','Sign-in checks the email before contacting the server; sign-up asks for a full name and a 10-character password',/valid email/.test(await q.textContent('#aMsg'))&&await (async()=>{await q.click('[data-am="signup"]');return (await q.$('#aName'))&&/10 characters/.test(await q.textContent('main'));})());
+await q.evaluate(()=>localStorage.setItem('sarp-yed-pilot-v1',JSON.stringify({apps:[{rec:'R00001'},{rec:'R00002'}]})));await q.reload();await q.waitForTimeout(1200);
+ok('S-30','Live','A browser still holding pilot records is offered a download of them on the sign-in screen',/holds 2 record/.test(await q.textContent('main'))&&!!(await q.$('#pilotDl')));
+await q.context().close();}
 await q.selectOption('#roleSel','MG');await q.click('[data-nav="backup"]');await q.fill('#bkPw','pw-123');const [bk]=await Promise.all([q.waitForEvent('download'),q.click('#bkDl')]);const bf=OUT+'pilot_backup.json';await bk.saveAs(bf);
 await q.selectOption('#roleSel','AD');await q.click('[data-nav="backup"]');await q.fill('#clrTxt','CLEAR');await q.click('#clrGo');await q.click('#keyBtn');await q.waitForTimeout(800);const cleared=await q.evaluate(()=>DB.apps.length);
 await q.setInputFiles('#bkUp',bf);await q.fill('#bkUpPw','pw-123');await q.click('#bkRestore');await q.waitForTimeout(400);await q.click('#mok');await q.waitForTimeout(200);

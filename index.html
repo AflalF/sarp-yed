@@ -115,6 +115,7 @@ mark{background:#FFE08A;color:#3a2600;border-radius:3px;padding:0 2px}
 .stepper span.cur{background:var(--green);color:#fff}
 .key{width:64px;height:64px;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center;background:var(--green-50);border:2px dashed var(--green);font-size:28px;cursor:pointer}
 @media (max-width:900px){.logos img{height:30px}header.top{flex-wrap:wrap;gap:8px;padding:10px 14px}.brand span{display:none}.top select{flex:1;min-width:0}.spacer{display:none}.hbar{grid-template-columns:150px 1fr 30px}.layout{grid-template-columns:1fr}nav.side{display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav.side .sec{display:none}nav.side button{white-space:nowrap;width:auto}.g4,.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}main{padding:16px}.top .who{display:none}.kv{grid-template-columns:120px 1fr}}
+#syncState[data-state=busy]{opacity:.75}#syncState[data-state=bad]{color:#FFD2C8;font-weight:700}
 </style>
 </head>
 <body>
@@ -165,7 +166,7 @@ function locIndex() {
   DISTRICTS.forEach((d) => { d.ds = [...new Set(LOC.rows.filter((r) => r[0] === d.name).map((r) => r[1]))].sort((x, y) => x.localeCompare(y)); });
 }
 function locLoad() { try { const s = localStorage.getItem(LOC_KEY); if (s) { const x = JSON.parse(s); if (x && Array.isArray(x.rows) && x.rows.length) LOC = x; } } catch (e) {} locIndex(); }
-function locSave() { try { localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); } catch (e) { toast("The browser could not store the master data; it applies until the page is reloaded."); } locIndex(); }
+function locSave() { if (CLOUD) return cloudLocSave(); try { localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); } catch (e) { toast("The browser could not store the master data; it applies until the page is reloaded."); } locIndex(); }
 locLoad();
 function gnFor(dName, ds) { return LOC.rows.filter((r) => r[0] === dName && r[1] === ds); }
 function gndByCode(code) { return LOC_BY.get(code) || ((LOC.aliases || {})[code] ? LOC_BY.get(LOC.aliases[code]) : null); }
@@ -601,7 +602,7 @@ function load() {
   try { const s = localStorage.getItem(STORE_KEY); if (s) { DB = JSON.parse(s); return; } } catch (e) {}
   DB = seedData();
 }
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {} }
+function save() { if (CLOUD) return cloudSave(); try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {} }
 function resetDemo() { DB = seedData(); save(); ui = newUi(); toast("Demo data reset"); render(); }
 function me() { return ROLES[role]; }
 function pilotName() { try { return localStorage.getItem(NAME_KEY) || ""; } catch (e) { return ""; } }
@@ -612,6 +613,175 @@ function askPilotName(force) {
     () => { $("#pn").focus(); $("#mok").onclick = () => { const v = $("#pn").value.trim().replace(/\s+/g, " "); if (v.length < 3) return toast("Enter your full name"); try { localStorage.setItem(NAME_KEY, v); } catch (e) {} applyPilotName(); log("User name set: " + v); save(); closeModal(); render(); }; });
 }
 function log(action, a) { DB.audit.unshift({ time: nowStr(), user: me().user, role: ROLES[role].label, action, ref: a ? (a.id || a.rec) : "" }); }
+// ======================================================================
+// CLOUD MODE (Supabase): sign-in, server-side storage and access rules.
+// Used on the main address when config.js holds the project's URL and publishable key.
+// The browser keeps no applicant data of its own in this mode; the server checks every change (RLS + triggers).
+// ======================================================================
+let CLOUD = false, sb = null, PROFILE = null, SNAP = new Map(), SETTINGS_SNAP = {}, syncing = null, syncAgain = false, lastPull = null;
+function newRec() { return CLOUD ? "TMP-" + Math.random().toString(36).slice(2, 10).toUpperCase() : "R" + pad(DB.apps.length + 1, 5); }
+function loadScript(src) { return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("Could not load " + src)); document.head.appendChild(s); }); }
+let SYNC = { state: "ok", msg: "Saved" };
+function setSync(state, msg) { SYNC = { state, msg }; const el = $("#syncState"); if (!el) return; el.dataset.state = state; el.textContent = msg; }
+async function pageAll(q) { const out = []; for (let from = 0; ; from += 1000) { const { data, error } = await q().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
+function pilotLeft() { try { const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); return d && Array.isArray(d.apps) ? d.apps.length : 0; } catch (e) { return 0; } }
+function authScreen(mode, note) {
+  document.querySelector(".layout").innerHTML = `<main style="display:flex;justify-content:center;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
+  <h1 style="margin-top:0">${mode === "signup" ? "Create an account" : mode === "reset" ? "Reset password" : mode === "wait" ? "Waiting for access" : "Sign in"}</h1>
+  ${note ? `<div class="info small" style="margin-bottom:12px">${note}</div>` : ""}${pilotLeft() ? `<div class="note small" style="margin-bottom:12px">This browser still holds <b>${pilotLeft()}</b> record(s) from the earlier pilot (stored only on this computer). <a href="#" id="pilotDl">Download them</a> and send the file to the System Administrator so they can be entered in the live system.</div>` : ""}
+  ${mode === "wait" ? `<p>Your account <b>${esc(PROFILE && PROFILE.email || "")}</b> has no role yet. The System Administrator gives you a role and district in <b>Users</b>. Sign in again after that.</p><button class="btn" id="aOut">Sign out</button>` : `
+  ${mode === "signup" ? '<div class="field"><label class="req">Full name</label><input id="aName" autocomplete="name"></div>' : ""}
+  <div class="field"><label class="req">Email</label><input id="aEmail" type="email" autocomplete="username"></div>
+  ${mode === "reset" ? "" : `<div class="field"><label class="req">Password</label><input id="aPw" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}">${mode === "signup" ? '<span class="small muted">At least 10 characters.</span>' : ""}</div>`}
+  <div class="row"><button class="btn primary" id="aGo">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button><span class="small muted" id="aMsg"></span></div>
+  <p class="small" style="margin-top:14px">${mode === "signin" ? '<a href="#" data-am="signup">Create an account</a> · <a href="#" data-am="reset">Forgot password?</a>' : '<a href="#" data-am="signin">Back to sign in</a>'}</p>
+  <p class="small muted">SARP YED Management System · Indo-Lanka Greenhouse and Agri Solutions. Personal data is handled under the Personal Data Protection Act; access is logged.</p>`}</div></main>`;
+  $("#roleSel").hidden = true; $("#who").innerHTML = "";
+  document.querySelectorAll("[data-am]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); authScreen(a.dataset.am); }));
+  if ($("#pilotDl")) $("#pilotDl").onclick = (e) => { e.preventDefault(); download(`SARP_YED_pilot_records_${today()}.json`, new Blob([JSON.stringify({ kind: "sarp-yed-system-backup", mode: "pilot", at: nowStr(), db: JSON.parse(localStorage.getItem(STORE_KEY)) })], { type: "application/json" })); };
+  if ($("#aOut")) $("#aOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const go = $("#aGo"); if (!go) return;
+  const msg = (t, bad) => { $("#aMsg").textContent = t; $("#aMsg").className = "small " + (bad ? "bad" : "muted"); };
+  const submit = async () => {
+    const email = $("#aEmail").value.trim(), pw = $("#aPw") ? $("#aPw").value : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg("Enter a valid email", true);
+    go.disabled = true; msg("Please wait…");
+    try {
+      if (mode === "signin") { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; location.reload(); }
+      else if (mode === "signup") { const name = $("#aName").value.trim(); if (name.length < 3) throw new Error("Enter your full name"); if (pw.length < 10) throw new Error("Password: at least 10 characters");
+        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: name }, emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
+        if (data.session) location.reload(); else authScreen("signin", "Account created. Open the confirmation email, then sign in. The System Administrator must give you a role before you can see any records."); }
+      else { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error; authScreen("signin", "If that email has an account, a reset link is on its way."); }
+    } catch (e) { msg(e.message || String(e), true); go.disabled = false; }
+  };
+  go.onclick = submit; document.querySelectorAll(".card input").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); }));
+}
+async function cloudBoot(cfg) {
+  sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  CLOUD = true;
+  const { data: { session } } = await sb.auth.getSession();
+  sb.auth.onAuthStateChange((ev) => { if (ev === "PASSWORD_RECOVERY") { const pw = prompt("Enter a new password (at least 10 characters)"); if (pw && pw.length >= 10) sb.auth.updateUser({ password: pw }).then(({ error }) => alert(error ? error.message : "Password changed")); } if (ev === "SIGNED_OUT") location.reload(); });
+  if (!session) return authScreen("signin");
+  const { data: prof, error: pe } = await sb.from("profiles").select("*").eq("user_id", session.user.id).maybeSingle();
+  PROFILE = prof || { email: session.user.email };
+  if (pe || !prof || !prof.active || !prof.role) return authScreen("wait");
+  role = prof.role; Object.values(ROLES).forEach((r) => (r.user = prof.full_name || prof.email));
+  if (prof.district_scope) { ROLES.FO.scope = prof.district_scope; ROLES.GO.scope = prof.district_scope; }
+  if ((role === "FO" || role === "GO") && !prof.district_scope) return authScreen("wait", "Your role needs a district. Ask the System Administrator to set it.");
+  await cloudLoad();
+  $("#roleSel").hidden = true; $("#modeBadge").textContent = "LIVE · SARP YED DATABASE"; document.title = "SARP YED Management System";
+  ui = newUi(); render();
+  setInterval(() => { if (!syncing && document.visibilityState === "visible") cloudPull().catch(() => {}); }, 60000);
+}
+async function cloudLoad() {
+  setSync("busy", "Loading…");
+  const [st, loc, al] = await Promise.all([sb.from("settings").select("key,value"), pageAll(() => sb.from("location_master").select("district,ds,gnd_name,gnd_no,sarp_code").order("sarp_code")), sb.from("location_alias").select("alias,sarp_code")]);
+  if (st.error) throw st.error;
+  const S = Object.fromEntries(st.data.map((r) => [r.key, r.value])); SETTINGS_SNAP = JSON.parse(JSON.stringify(S));
+  if (!loc.length && role === "AD") { // first administrator sign-in: load the built-in location master data into the server
+    const { error } = await sb.rpc("replace_location", { p_districts: DISTRICTS.map((d) => d.name), p_rows: LOC_BUILTIN.rows, p_aliases: LOC_BUILTIN.aliases || {} }); if (error) throw error;
+    return cloudLoad();
+  }
+  const order = DISTRICTS.map((d) => d.name);
+  LOC = { version: "server", source: "SARP YED database", rows: loc.map((r) => [r.district, r.ds, r.gnd_name, r.gnd_no || "", r.sarp_code]).sort((p, q) => order.indexOf(p[0]) - order.indexOf(q[0]) || (+p[4].replace(/\D/g, "")) - (+q[4].replace(/\D/g, ""))), aliases: Object.fromEntries((al.data || []).map((r) => [r.alias, r.sarp_code])), meta: { file: "SARP YED database", time: nowStr(), by: "server" } };
+  locIndex();
+  const apps = await pageAll(() => sb.from("applicants").select("rec,data,updated_at").order("rec"));
+  let audit = [];
+  if (role === "MG" || role === "AD") { const { data } = await sb.from("audit_log").select("at,user_name,role,action,ref").order("id", { ascending: false }).limit(1000); audit = (data || []).map((r) => ({ time: r.at.replace("T", " ").slice(0, 16), user: r.user_name || "System", role: r.role ? ROLES[r.role].label : "", action: r.action, ref: r.ref || "", _s: true })); }
+  let sess = null; try { sess = JSON.parse(localStorage.getItem("sarp-yed-cloud-session") || "null"); } catch (e) {}
+  DB = { apps: apps.map((r) => r.data), counters: {}, audit, cfg: Object.assign(emptyData().cfg, S.cfg || {}), people: S.people || { st: [], fl: [] }, session: sess || emptyData().session, imports: [], lastBackup: "" };
+  SNAP = new Map(apps.map((r) => [r.rec, JSON.stringify(r.data)])); lastPull = apps.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), "1970-01-01");
+  setSync("ok", `Saved · ${DB.apps.length} record(s)`);
+}
+async function cloudPull() {
+  const { data, error } = await sb.from("applicants").select("rec,data,updated_at").gt("updated_at", lastPull).order("updated_at"); if (error || !data.length) return;
+  let changed = 0;
+  data.forEach((r) => { const i = DB.apps.findIndex((a) => a.rec === r.rec), local = i >= 0 ? JSON.stringify(DB.apps[i]) : null;
+    if (i >= 0 && local !== SNAP.get(r.rec)) return; // unsaved local edits win until they are saved (the server checks versions)
+    if (i >= 0) DB.apps[i] = r.data; else DB.apps.push(r.data); SNAP.set(r.rec, JSON.stringify(r.data)); changed++; if (r.updated_at > lastPull) lastPull = r.updated_at; });
+  if (changed) quietRender();
+}
+function quietRender() { if (document.querySelector(".modal") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.closest("main"))) return; render(); }
+function cloudSave() { if (!CLOUD) return; try { localStorage.setItem("sarp-yed-cloud-session", JSON.stringify(DB.session || {})); } catch (e) {} if (syncing) { syncAgain = true; return; } syncing = cloudSync().finally(() => { syncing = null; if (syncAgain) { syncAgain = false; cloudSave(); } }); }
+async function cloudSync() {
+  setSync("busy", "Saving…"); let failed = 0, done = 0, notes = [];
+  for (const a of DB.apps.slice()) {
+    const cur = JSON.stringify(a), prev = SNAP.get(a.rec);
+    if (prev === cur) continue;
+    const isNew = prev === undefined, oldRec = a.rec, oldId = a.id;
+    const body = JSON.parse(cur); delete body._tmpId;
+    let res;
+    if (isNew) res = role === "AD" ? await sb.from("applicants").insert({ rec: a.rec, data: body }) : await sb.from("applicants").insert({ rec: a.rec, data: body }).select("rec,data,updated_at").single();
+    else res = await sb.from("applicants").update({ data: body }).eq("rec", a.rec).select("rec,data,updated_at").single();
+    if (res.error) {
+      failed++; notes.push(`${a.name || a.rec}: ${res.error.message.replace(/^.*?: /, "")}`);
+      if (!isNew) { const { data } = await sb.from("applicants").select("rec,data").eq("rec", a.rec).maybeSingle(); const i = DB.apps.indexOf(a); if (data && i >= 0) { DB.apps[i] = data.data; SNAP.set(data.rec, JSON.stringify(data.data)); } else if (i >= 0) { DB.apps.splice(i, 1); SNAP.delete(a.rec); } }
+      else { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); }
+      continue;
+    }
+    done++;
+    if (!res.data) { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); notes.push(`${a.name}: saved (records are not visible to the System Administrator)`); continue; }
+    Object.keys(a).forEach((k) => { if (!(k in res.data.data)) delete a[k]; }); Object.assign(a, res.data.data);
+    SNAP.set(a.rec, JSON.stringify(a)); if (oldRec !== a.rec) SNAP.delete(oldRec); if (res.data.updated_at > lastPull) lastPull = res.data.updated_at;
+    if (ui.app && (ui.app === oldRec || (oldId && ui.app === oldId))) ui.app = a.id || a.rec;
+    if (isNew && a.id) notes.push(`Saved: ${a.name} is ${a.id}` + (a.status === "ELR" ? " (eligibility review)" : ""));
+    else if (isNew && a.status === "ELR") notes.push(`Saved: ${a.name} went to eligibility review` + ((a.eligibility || []).some((x) => /server/.test(x)) ? " (NIC already on another record)" : ""));
+  }
+  const toSend = DB.audit.filter((x) => !x._s).reverse();
+  if (toSend.length) { const { error } = await sb.from("audit_log").insert(toSend.map((x) => ({ action: x.action, ref: x.ref || null }))); if (!error) toSend.forEach((x) => (x._s = true)); }
+  if (role !== "AD") for (const k of ["cfg", "people"]) if (JSON.stringify(DB[k]) !== JSON.stringify(SETTINGS_SNAP[k])) { DB[k] = JSON.parse(JSON.stringify(SETTINGS_SNAP[k] || DB[k])); notes.push("Settings can only be changed by the System Administrator"); }
+  if (role === "AD") for (const k of ["cfg", "people"]) { const v = DB[k]; if (JSON.stringify(v) !== JSON.stringify(SETTINGS_SNAP[k])) { const { error } = await sb.from("settings").update({ value: v }).eq("key", k); if (error) notes.push("Settings not saved: " + error.message); else SETTINGS_SNAP[k] = JSON.parse(JSON.stringify(v)); } }
+  setSync(failed ? "bad" : "ok", failed ? `${failed} change(s) not saved` : `Saved · ${DB.apps.length} record(s)`);
+  if (notes.length) toast(notes.slice(0, 3).join(" · "));
+  if (failed) render(); else if (done) quietRender();
+}
+function cloudLocSave() {
+  locIndex();
+  const names = [...new Set(LOC.rows.map((r) => r[0]))];
+  setSync("busy", "Saving location master…");
+  sb.rpc("replace_location", { p_districts: names, p_rows: LOC.rows, p_aliases: LOC.aliases || {} }).then(({ data, error }) => {
+    if (error) { setSync("bad", "Location master not saved"); toast("Location master data not saved: " + error.message); return cloudLoad().then(render); }
+    setSync("ok", "Saved"); toast(`Location master data saved to the database (${data.written} rows written, ${data.removed} removed)`);
+  });
+}
+// ---------- Users (System Administrator) ----------
+let USERS = null;
+function viewUsers() {
+  const ro = role !== "AD";
+  if (!USERS) { sb.from("profiles").select("*").order("created_at").then(({ data, error }) => { USERS = error ? [] : data; render(); }); return `<h1>Users</h1><p class="sub">Loading…</p>`; }
+  const R = Object.entries(ROLES), O = (v, t, s) => `<option value="${esc(v)}" ${s ? "selected" : ""}>${esc(t)}</option>`;
+  const waiting = USERS.filter((u) => !u.active).length;
+  return `<h1>Users</h1><p class="sub">People create their own account on the sign-in page. Give each one a role (and a district for Field Officers and Government Officials), then tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
+  <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>District</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
+  ${USERS.map((u) => `<tr data-uid="${esc(u.user_id)}" ${u.active ? "" : 'style="background:var(--amber-50,#FFF8E6)"'}><td>${ro ? esc(u.full_name) : `<input data-u="full_name" value="${esc(u.full_name)}" style="width:160px">`}</td><td class="small">${esc(u.email)}</td>
+    <td>${ro ? esc(u.role ? ROLES[u.role].label : "—") : `<select data-u="role">${O("", "No role", !u.role)}${R.map(([k, r]) => O(k, r.label, u.role === k)).join("")}</select>`}</td>
+    <td>${ro ? esc(u.district_scope ? dist(u.district_scope).name : "All") : `<select data-u="district_scope">${O("", "All / not needed", !u.district_scope)}${DISTRICTS.map((d) => O(d.code, d.name, u.district_scope === d.code)).join("")}</select>`}</td>
+    <td>${ro ? (u.active ? "Yes" : "No") : `<input type="checkbox" data-u="active" ${u.active ? "checked" : ""} ${u.user_id === (PROFILE && PROFILE.user_id) ? "disabled" : ""}>`}</td><td class="small">${esc(String(u.created_at).slice(0, 10))}</td>
+    ${ro ? "" : `<td><button class="btn small" data-usave="${esc(u.user_id)}">Save</button></td>`}</tr>`).join("") || '<tr><td colspan="7" class="muted">No users yet.</td></tr>'}</table></div></div>`;
+}
+function bindUsers() {
+  document.querySelectorAll("[data-usave]").forEach((b) => (b.onclick = async () => {
+    const tr = b.closest("tr"), g = (k) => tr.querySelector(`[data-u="${k}"]`), v = { full_name: g("full_name").value.trim(), role: g("role").value || null, district_scope: g("district_scope").value || null, active: g("active").checked };
+    if (v.active && !v.role) return toast("Choose a role before making the user active");
+    if (v.active && ["FO", "GO"].includes(v.role) && !v.district_scope) return toast("Field Officers and Government Officials need a district");
+    const { error } = await sb.from("profiles").update(v).eq("user_id", b.dataset.usave); if (error) return toast(error.message);
+    log(`User ${v.full_name || ""} updated: ${v.role ? ROLES[v.role].label : "no role"}${v.district_scope ? ", " + dist(v.district_scope).name : ""}, ${v.active ? "active" : "inactive"}`); USERS = null; toast("User saved"); render();
+  }));
+}
+async function boot() {
+  if (!LIVE) { load(); loadLogos(); document.title = "SARP YED Demo"; $("#roleSel").value = role; render(); return; }
+  let cfg = null;
+  try { await loadScript("config.js"); cfg = window.SARP_CONFIG && window.SARP_CONFIG.supabaseUrl && window.SARP_CONFIG.supabaseKey ? window.SARP_CONFIG : null; } catch (e) {}
+  if (cfg) {
+    loadLogos();
+    try { await loadScript("vendor/supabase-js-2.120.0.js"); await cloudBoot(cfg); }
+    catch (e) { document.querySelector(".layout").innerHTML = `<main style="padding:40px"><div class="card"><h1>Cannot reach the SARP YED database</h1><p>${esc(e.message || String(e))}</p><p>Check the internet connection and reload. Nothing has been saved in this browser.</p><button class="btn primary" onclick="location.reload()">Reload</button></div></main>`; }
+    return;
+  }
+  load(); applyPilotName(); loadLogos();
+  $("#modeBadge").textContent = "PILOT · DATA IN THIS BROWSER"; document.title = "SARP YED Management System (pilot)";
+  $("#roleSel").value = role; render(); askPilotName();
+}
 function setStatus(a, to, note) { a.history.push({ time: nowStr(), status: to, user: me().user, role: ROLES[role].label, note: note || "Status changed to " + STATUS[to][0] }); log(`${STATUS[a.status][0]} → ${STATUS[to][0]}` + (note ? `: ${note}` : ""), a); a.status = to; save(); }
 function byId(ref) { return DB.apps.find((a) => a.id === ref || a.rec === ref); }
 function visibleApps() {
@@ -728,14 +898,16 @@ const NAV = [
   ["capture", "Data capture form", ["FO", "ST", "MG", "AD"]],
   ["import", "Import capture", ["AD"]],
   ["backup", "Backup and export", ["MG", "AD"]],
+  ["users", "Users", ["AD"]],
   ["settings", "Settings", ["AD", "MG"]],
 ];
 function render() {
   const r = me();
-  $("#who").innerHTML = `${esc(r.user)}${LIVE ? ' <a href="#" id="chgName" style="color:inherit;font-size:11px">change</a>' : ""}<br><span style="opacity:.8">${esc(r.label)}${LIVE ? "" : r.privileged ? " · security key" : " · authenticator app"}</span>`;
+  if (CLOUD) { $("#who").innerHTML = `${esc(r.user)} <a href="#" id="signOut" style="color:inherit;font-size:11px">sign out</a><br><span style="opacity:.8">${esc(r.label)}${r.scope && ["FO", "GO"].includes(role) ? " · " + esc(dist(r.scope).name) : ""} · <span id="syncState" data-state="${SYNC.state}">${esc(SYNC.msg)}</span></span>`; $("#signOut").onclick = async (e) => { e.preventDefault(); if (syncing) await syncing; await sb.auth.signOut(); location.reload(); }; }
+  else $("#who").innerHTML = `${esc(r.user)}${LIVE ? ' <a href="#" id="chgName" style="color:inherit;font-size:11px">change</a>' : ""}<br><span style="opacity:.8">${esc(r.label)}${LIVE ? "" : r.privileged ? " · security key" : " · authenticator app"}</span>`;
   if ($("#chgName")) $("#chgName").onclick = (e) => { e.preventDefault(); askPilotName(true); };
   const vis = visibleApps();
-  $("#nav").innerHTML = `<div class="sec">Menu</div>` + NAV.filter((n) => n[2].includes(role)).map(([k, label]) => {
+  $("#nav").innerHTML = `<div class="sec">Menu</div>` + NAV.filter((n) => n[2].includes(role) && (n[0] !== "users" || CLOUD)).map(([k, label]) => {
     let count = "";
     if (k.startsWith("queue:")) { const st = k.slice(6).split(","); count = `<span class="count">${vis.filter((a) => st.includes(a.status)).length}</span>`; }
     const active = ui.view === k || (ui.view === "app" && k === "applicants");
@@ -753,7 +925,8 @@ function render() {
   else if (ui.view === "import") m.innerHTML = viewImport();
   else if (ui.view === "capture") m.innerHTML = viewCapture();
   else if (ui.view === "backup") m.innerHTML = viewBackup();
-  if (LIVE) m.insertAdjacentHTML("afterbegin", pilotNote());
+  else if (ui.view === "users") m.innerHTML = viewUsers();
+  if (LIVE && !CLOUD) m.insertAdjacentHTML("afterbegin", pilotNote());
   bindAfterRender();
 }
 function pilotNote() {
@@ -763,11 +936,11 @@ function pilotNote() {
 // ---------- Backup and export (pilot safety) ----------
 function viewBackup() {
   const n = DB.apps.length;
-  return `<h1>Backup and export</h1><p class="sub">Everything in this system is stored in this browser only. Download a backup at the end of each day and keep it in the project's secured folder. ${n} applicant record(s) here.</p>
+  return `<h1>Backup and export</h1><p class="sub">${CLOUD ? `Records are kept in the SARP YED database, which is backed up by the hosting service. This page gives you a copy of the ${n} record(s) you can see under your role, for offline reference or reporting. Keep any copy in the project's secured folder.` : `Everything in this system is stored in this browser only. Download a backup at the end of each day and keep it in the project's secured folder. ${n} applicant record(s) here.`}</p>
   <div class="grid g2"><div class="card"><h2>Backup</h2><p class="small">A complete copy (applicants, decisions, audit log, settings) that can be restored on this or another computer.</p><div class="field"><label>Password (optional, recommended)</label><input id="bkPw" type="password" placeholder="Leave blank for an unprotected file" autocomplete="new-password"></div><button class="btn primary" id="bkDl">Download backup</button><p class="small muted">Last backup: ${esc(DB.lastBackup || "never")}</p></div>
-  <div class="card"><h2>Restore</h2><p class="small">Replaces everything in this browser with the backup file. Use it to move to another computer or recover after the browser was cleared.</p><input type="file" id="bkUp" accept=".json"><div class="field" style="margin-top:8px"><label>Password (if the backup has one)</label><input id="bkUpPw" type="password" autocomplete="off"></div><button class="btn" id="bkRestore">Restore backup</button></div>
+  ${CLOUD ? "" : `<div class="card"><h2>Restore</h2><p class="small">Replaces everything in this browser with the backup file. Use it to move to another computer or recover after the browser was cleared.</p><input type="file" id="bkUp" accept=".json"><div class="field" style="margin-top:8px"><label>Password (if the backup has one)</label><input id="bkUpPw" type="password" autocomplete="off"></div><button class="btn" id="bkRestore">Restore backup</button></div>`}
   <div class="card"><h2>Export to Excel</h2><p class="small">All applicants with registration, location and SOP-01 decisions, one row each.</p><button class="btn" id="bkXlsx" ${n ? "" : "disabled"}>Export applicants (Excel)</button></div>
-  ${LIVE && role === "AD" ? `<div class="card"><h2>Clear all data</h2><p class="small">Removes every record from this browser (for example before handing the computer back). Download a backup first.</p><div class="field"><label>Type CLEAR to confirm</label><input id="clrTxt" autocomplete="off"></div><button class="btn warn" id="clrGo">Clear all data</button></div>` : ""}</div>`;
+  ${LIVE && !CLOUD && role === "AD" ? `<div class="card"><h2>Clear all data</h2><p class="small">Removes every record from this browser (for example before handing the computer back). Download a backup first.</p><div class="field"><label>Type CLEAR to confirm</label><input id="clrTxt" autocomplete="off"></div><button class="btn warn" id="clrGo">Clear all data</button></div>` : ""}</div>`;
 }
 async function pwKey(pw, salt) { const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
 const bkB64 = (u) => { let s = ""; u.forEach((x) => (s += String.fromCharCode(x))); return btoa(s); };
@@ -775,12 +948,12 @@ function bindBackup() {
   if (!$("#bkDl")) return;
   $("#bkDl").onclick = async () => {
     DB.lastBackup = nowStr(); log("Backup downloaded" + ($("#bkPw").value ? " (password protected)" : "")); save();
-    let body = JSON.stringify({ kind: "sarp-yed-system-backup", mode: LIVE ? "pilot" : "demo", at: DB.lastBackup, db: DB });
+    let body = JSON.stringify({ kind: "sarp-yed-system-backup", mode: CLOUD ? "live-copy" : LIVE ? "pilot" : "demo", at: DB.lastBackup, db: DB });
     const pw = $("#bkPw").value;
     if (pw) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await pwKey(pw, salt), new TextEncoder().encode(body))); body = JSON.stringify({ kind: "sarp-yed-system-backup-encrypted", salt: bkB64(salt), iv: bkB64(iv), data: bkB64(ct) }); }
     download(`SARP_YED_${LIVE ? "pilot" : "demo"}_backup_${today()}.json`, new Blob([body], { type: "application/json" })); toast("Backup downloaded"); render();
   };
-  $("#bkRestore").onclick = async () => {
+  if ($("#bkRestore")) $("#bkRestore").onclick = async () => {
     const f = $("#bkUp").files[0]; if (!f) return toast("Choose a backup file");
     let o; try { o = JSON.parse(await f.text()); if (o.kind === "sarp-yed-system-backup-encrypted") { const pw = $("#bkUpPw").value; if (!pw) return toast("This backup has a password: enter it"); const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await pwKey(pw, unb64(o.salt)), unb64(o.data)); o = JSON.parse(new TextDecoder().decode(pt)); } } catch (e) { return toast("Could not read the backup (wrong file or password)"); }
     if (o.kind !== "sarp-yed-system-backup" || !o.db || !Array.isArray(o.db.apps)) return toast("This is not a SARP YED system backup");
@@ -1510,12 +1683,12 @@ function openEditRegistration(a) {
       delete a.locIssue;
       const fails = eligibility(a, DB.apps); a.eligibility = fails;
       if (fails.length) { setStatus(a, "ELR", "Checks failed: " + fails.join("; ")); toast("A check still fails; sent to eligibility review"); }
-      else { issueId(a); setStatus(a, "REG", "Eligibility passed; ID " + a.id + " issued"); toast("Registered: " + a.id); }
+      else { issueId(a); setStatus(a, "REG", CLOUD ? "Eligibility passed; ID issued by the server" : "Eligibility passed; ID " + a.id + " issued"); if (!CLOUD) toast("Registered: " + a.id); }
       save(); closeModal(); ui.app = a.id || a.rec; render();
     }; });
 }
 function issueId(a) {
-  if (a.id) return;
+  if (a.id || CLOUD) return; // live database: the server issues the beneficiary ID when the record is saved
   const n = Math.max(0, ...DB.apps.filter((x) => x.id && x.district === a.district).map((x) => +x.id.slice(-4))) + 1;
   a.id = `SARP-${a.district}-${pad(n, 4)}`;
   DOCS.filter((d) => d.gate === 1).forEach((d) => { a.docs[d.k] = { status: "Uploaded", file: `${d.k}_${a.id.toLowerCase()}.pdf`, by: "FO", comment: "" }; });
@@ -1647,7 +1820,7 @@ function bindAfterRender() {
     document.querySelectorAll("[data-min]").forEach((el) => el.onclick = () => openMinistry(DB.apps.find((a) => a.rec === el.dataset.min), el.dataset.stage));
     document.querySelectorAll("[data-minre]").forEach((el) => el.onclick = () => openMinReopen(DB.apps.find((a) => a.rec === el.dataset.minre)));
   }
-  bindLocMaster(); bindBackup(); bindPeople();
+  bindLocMaster(); bindBackup(); bindPeople(); if (CLOUD && ui.view === "users") bindUsers();
   if ($("#impFile")) bindImport();
   if ($("#capFrame") && location.protocol === "file:") { $("#capFrame").addEventListener("error", () => { $("#capMissing").hidden = false; }); }
   document.querySelectorAll("[data-cfg]").forEach((el) => el.onchange = () => { const k = el.dataset.cfg;
@@ -1751,7 +1924,7 @@ function bindRegister(form) {
     if (!F("consent").checked || !F("nicDoc").checked) return toast("Gate G1: consent form and NIC copy must be uploaded");
     const dc = L.district, q = DB.apps.filter((a) => a.district === dc && !CLOSED.includes(a.status) && a.status !== "DRF").length;
     if (q >= dist(dc).quota) return toast("District quota reached: Management override needed");
-    const a = { rec: "R" + pad(DB.apps.length + 1, 5), id: null, status: "DRF", version: 1, district: dc, ds: L.ds, gn: L.gn, gnNo: L.gnNo, sarpCode: L.sarpCode, gnFromList: true, asc: val("asc"), name: val("name"), gender: val("gender"), dob: val("dob"), nic: val("nic").toUpperCase(), lang: val("lang"), edu: val("edu"), mobile: val("mobile"), address: val("address"), business: val("business"), category: cat, product: val("business"), type: val("type"), bizReg: val("bizReg"), bizRegNo: val("bizRegNo"), bizRegAuth: val("bizRegAuth"), landOwn: val("landOwn"), landExtent: val("landExtent") ? (+val("landExtent")).toFixed(2) : "", experience: val("experience"),
+    const a = { rec: newRec(), id: null, status: "DRF", version: 1, district: dc, ds: L.ds, gn: L.gn, gnNo: L.gnNo, sarpCode: L.sarpCode, gnFromList: true, asc: val("asc"), name: val("name"), gender: val("gender"), dob: val("dob"), nic: val("nic").toUpperCase(), lang: val("lang"), edu: val("edu"), mobile: val("mobile"), address: val("address"), business: val("business"), category: cat, product: val("business"), type: val("type"), bizReg: val("bizReg"), bizRegNo: val("bizRegNo"), bizRegAuth: val("bizRegAuth"), landOwn: val("landOwn"), landExtent: val("landExtent") ? (+val("landExtent")).toFixed(2) : "", experience: val("experience"),
       finPlan: fin.some((x) => x !== null) ? { total: fin[0] || 0, own: fin[1] || 0, loan: fin[2] || 0, sarp: fin[3] || 0 } : null, resExText: val("resExText"), resRqText: val("resRqText"), resEx, resRq,
       whatsapp: val("whatsapp"), email: val("email"), regLoc: val("regLoc"), createdAt: nowStr(), stv: null, ministry: {}, minLog: [], exc: null, finFinal: null,
       consent: true, consultConsent: "", regDate: val("regDate"), capturedBy: sess().capturedBy, device: sess().device, venue: sess().venue, fo: me().user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
@@ -1760,7 +1933,7 @@ function bindRegister(form) {
     ui.lastReg = { date: a.regDate, loc: a.regLoc };
     const fails = eligibility(a, DB.apps); DB.apps.push(a); a.eligibility = fails;
     if (fails.length) { setStatus(a, "ELR", "Checks failed: " + fails.join("; ")); toast("A check failed: sent to eligibility review (no automatic rejection)"); }
-    else { issueId(a); setStatus(a, "REG", "Eligibility passed; ID " + a.id + " issued"); toast(`Registered ${a.id}. SMS sent to the applicant in ${a.lang}.`); }
+    else { issueId(a); setStatus(a, "REG", CLOUD ? "Eligibility passed; ID issued by the server" : "Eligibility passed; ID " + a.id + " issued"); if (!CLOUD) toast(`Registered ${a.id}. SMS sent to the applicant in ${a.lang}.`); }
     save(); if (role === "AD") { ui.view = "register"; render(); return; } // the administrator cannot open applicant records; stay on a fresh form
     ui.view = "app"; ui.app = a.id || a.rec; ui.tab = "overview"; render();
   };
@@ -1783,7 +1956,7 @@ function bindImport() {
 }
 function mapCapture(c) {
   const d = DISTRICTS.find((x) => x.name.toLowerCase() === String(c.district || "").toLowerCase());
-  const a = { rec: "R" + pad(DB.apps.length + 1, 5), id: null, status: "DRF", version: 1, district: d ? d.code : null, ds: c.ds || "", gn: c.gnName || "", gnNo: c.gnNo || "", gnFromList: !!c.gnFromList && c.dsFromList !== false, asc: c.asc || ((c.ds || "") + " ASC"),
+  const a = { rec: newRec(), id: null, status: "DRF", version: 1, district: d ? d.code : null, ds: c.ds || "", gn: c.gnName || "", gnNo: c.gnNo || "", gnFromList: !!c.gnFromList && c.dsFromList !== false, asc: c.asc || ((c.ds || "") + " ASC"),
     name: c.name || "", gender: c.gender || "", dob: c.dob || "", nic: String(c.nic || "").toUpperCase(), lang: c.lang || "", edu: c.edu || "", mobile: c.mobile || "", address: c.address || "", business: c.business || "", category: c.category || "", product: c.business || "", type: c.type || "",
     bizReg: c.bizReg || "", bizRegNo: c.bizRegNo || "", bizRegAuth: c.bizRegAuth || "", landOwn: c.landOwn === "Other" ? (c.landOther || "Other") : (c.landOwn || ""), landExtent: c.landExtent || "", experience: [c.expYears ? c.expYears + " years" : "", c.expText || ""].filter(Boolean).join(": "),
     finPlan: [c.finTotal, c.finOwn, c.finLoan, c.finSarp].some((x) => x) ? { total: +String(c.finTotal || 0).replace(/,/g, ""), own: +String(c.finOwn || 0).replace(/,/g, ""), loan: +String(c.finLoan || 0).replace(/,/g, ""), sarp: +String(c.finSarp || 0).replace(/,/g, "") } : null,
@@ -1840,10 +2013,7 @@ $("#roleSel").innerHTML = Object.entries(ROLES).map(([k, r]) => `<option value="
 $("#roleSel").onchange = (e) => { role = e.target.value; log(LIVE ? "Switched role" : "Switched role (demo)"); if (ui.view !== "app" && !NAV.some((n) => n[0] === ui.view && n[2].includes(role))) ui.view = "dashboard"; if (ui.view === "app") { const a = byId(ui.app); if (!a || !visibleApps().includes(a)) { ui.view = "dashboard"; toast("That record is outside this role's scope"); } } render(); };
 $("#themeBtn").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; };
 document.body.insertAdjacentHTML("beforeend", `<datalist id="resItems">${RES_ITEMS.map(([n]) => `<option value="${esc(n)}"></option>`).join("")}<option value="${ITEM_OTHER}"></option></datalist>`);
-load(); applyPilotName(); loadLogos();
-if (LIVE) { $("#modeBadge").textContent = "PILOT · DATA IN THIS BROWSER"; document.title = "SARP YED Management System (pilot)"; }
-else document.title = "SARP YED Demo";
-$("#roleSel").value = role; render(); askPilotName();
+boot();
 </script>
 </body>
 </html>

@@ -6,11 +6,16 @@ This repository contains no applicant data. Never commit capture backups or Exce
 
 ## Online
 
-- Main page: the **pilot** (no sample data; asks for the user's name; records stay in that browser only; daily backup under Backup and export): https://sarp-yed.vercel.app/ and https://aflalf.github.io/sarp-yed/
-- Demo with 31 fictional applicants, for presentations (separate browser storage, never mixes with the pilot): https://sarp-yed.vercel.app/demo/sarp-yed-demo.html
+- Main page: the **live system** on the SARP YED database (Supabase, Singapore region): https://sarp-yed.vercel.app. Everyone signs in with their own account; the System Administrator gives each account a role (and a district for Field Officers and Government Officials) under **Users**. What each person can see and change is enforced by the database itself (row-level security and triggers), not by the browser.
+- Demo with 31 fictional applicants, for presentations (separate browser storage, never touches the database): https://sarp-yed.vercel.app/demo/sarp-yed-demo.html
 
-The pilot has no server, database or logins: anyone with the link can choose any role, and each browser holds its own records. Use one computer for data entry and back up daily until the shared database (PostgreSQL, hosted in Sri Lanka) and logins are built.
-- Capture form: https://aflalf.github.io/sarp-yed/capture-form/SARP_YED_Data_Capture.html (for showing the form; use the downloaded file for real data)
+### Live database
+
+- Schema, rules and backend validation: `supabase/migrations/` (applied to project `xckahfafdfltotdwbvrc`). The server derives key columns from each record, issues beneficiary IDs, checks the location against the master data, checks duplicate NICs across all districts, enforces which role may move a record to which status, rejects stale edits (row version), and writes an append-only audit log.
+- `config.js` holds the project URL and the publishable key (public by design). Delete it, or empty its values, and the main page falls back to the earlier browser-only pilot.
+- `vendor/supabase-js-2.120.0.js` is the Supabase client, served from this site (no CDN).
+- `vercel.json` sets security headers (CSP limited to this site and the database).
+- The location master data is loaded into the database on the System Administrator's first sign-in; later uploads under Settings go straight to the database.
 
 ## What is here
 
