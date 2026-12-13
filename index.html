@@ -2161,7 +2161,7 @@ function mapCapture(c) {
     consent: c.consent === "Yes", consultConsent: "", captureRef: c.ref || "", regDate: c.regDate || String(c.capturedAt || today()).slice(0, 10), regLoc: c.regLoc || "", createdAt: nowStr(), fo: c.capturedBy || "Data capture",
     whatsapp: c.whatsapp || "", email: c.email || "", stv: null, ministry: {}, minLog: [], exc: null, finFinal: null,
     eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], comments: [], captureFlags: c.flags || [],
-    history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: `Imported from pre-registration capture ${c.ref || ""} (captured ${String(c.capturedAt || "").slice(0, 10)} by ${c.capturedBy || "?"})` }] };
+    history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: `Imported from pre-registration capture ${c.ref || ""}` + ((c.capturedAt || c.capturedBy || c.regDate) ? ` (collected${c.capturedBy ? " by " + c.capturedBy : ""}${c.capturedAt || c.regDate ? " on " + String(c.capturedAt || c.regDate).slice(0, 10) : ""})` : "") }] };
   const lr = resolveLocation(Object.assign({}, a, { sarpCode: c.sarpCode || "" })) || (c.sarpCode ? null : resolveLocation(a));
   if (lr) { Object.assign(a, { ds: lr[1], gn: lr[2], sarpCode: lr[4], gnNo: a.gnNo || lr[3], gnFromList: true }); const le = validateLocation(a); if (le.length) a.locIssue = le; } else { a.sarpCode = c.sarpCode || ""; a.gnFromList = false; a.locIssue = validateLocation(a).concat(validateLocation(a).length ? [] : ["GND name could not be matched to one SARP code"]); }
   return a;

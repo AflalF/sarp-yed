@@ -383,5 +383,26 @@
   "name": "Sign-in as each other role (FO, ST, MIN, FL, \u2026) through the browser",
   "result": "NOT RUN",
   "detail": "No staff accounts exist yet; the same rules were tested in the database (DB-01 to DB-34)"
+ },
+ {
+  "id": "LV-56",
+  "area": "Live website",
+  "name": "Excel upload on the live system: 2 rows saved to the database as Drafts (location, mobile, dates correct), 1 row without consent skipped",
+  "result": "PASS",
+  "detail": "Test rows removed afterwards"
+ },
+ {
+  "id": "LV-57",
+  "area": "Live website",
+  "name": "Uploading a NIC already in the database is skipped even when the uploader cannot see that record (server check)",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "id": "LV-58",
+  "area": "Live website",
+  "name": "Upload template downloads from the live site",
+  "result": "PASS",
+  "detail": ""
  }
 ]
