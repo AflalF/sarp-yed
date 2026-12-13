@@ -266,6 +266,9 @@ const STAGES = ["Registered", "Senior Team Verified", "Screened", "Physically Ve
 // Status filter options: [key, label]
 const STAGE_OPTS = [["pre:DRF", "Draft"], ["pre:ELR", "Eligibility review"], ...STAGES.map((l, i) => [String(i + 1), `${i + 1}. ${l}`]), ["hold", "On Hold"], ["rej", "Rejected"], ["wdn", "Withdrawn"]];
 const CLOSED = ["INE", "NSL", "REJ", "SRJ", "WDN"];
+// applicant details can be edited by data-entry roles until the application goes to SARP
+function canEdit(a) { return !!a && ["FO", "ST", "MG"].includes(role) && !CLOSED.includes(a.status) && !["AFS", "SUB", "USR", "SAP", "SRJ"].includes(a.status) && (role !== "FO" || a.district === ROLES.FO.scope); }
+const EDIT_KEYS = { regDate: "Registration date", regLoc: "Registration location", district: "District", ds: "DS division", gn: "GND name", gnNo: "GND number", sarpCode: "SARP code", asc: "Agrarian Service Centre", name: "Full name", nic: "NIC", dob: "Date of birth", gender: "Gender", lang: "Language", edu: "Education", mobile: "Mobile", whatsapp: "WhatsApp", email: "Email", address: "Address", business: "Proposed agribusiness", category: "Business category", type: "Type of business", bizReg: "Business registered", bizRegNo: "Registration number", bizRegAuth: "Registering authority", landOwn: "Land ownership", landExtent: "Land extent", experience: "Experience", finPlan: "Financial plan", resExText: "Existing resources (description)", resRqText: "Required resources (description)", resEx: "Existing resources", resRq: "Required resources", consent: "Data-use consent" };
 const MIN_STEPS = { SCR: ["Screening", "Screened", "Screening approved"], PHV: ["Physical visit", "Physically Verified", "Physical visit completed"], CFP: ["Clearance for proposal", "Cleared for Proposal", "Cleared for Proposal (Indo-Lanka may begin project development)"] };
 function stageOf(code) {
   const g = STATUS[code][1];
@@ -926,6 +929,7 @@ function actionsFor(a) {
   if (["SUB", "USR"].includes(s)) { add("stage", "Record review stage", "primary", ["GO", "SL", "PMU"]); add("decision", "Record Committee decision", "primary", ["PMU", "SL"]); }
   if (["SUB", "USR", "SAP", "SRJ"].includes(s)) add("package", "View final application", "", ["SL", "MG", "PMU", "GO"]);
   if (!CLOSED.includes(s) && !["AFS", "SUB", "USR", "SAP"].includes(s)) add("withdraw", "Withdraw application", "", ["FO", "ST"]);
+  if (canEdit(a)) add("edit", "Edit applicant details", "", ["FO", "ST", "MG"]);
   return A;
 }
 
@@ -948,7 +952,7 @@ const NAV = [
   ["queue:AFS,SUB,USR", "SARP tracking", ["SL", "GO", "PMU", "MG"]],
   ["audit", "Audit log", ["MG", "AD"]],
   ["capture", "Data capture form", ["FO", "ST", "MG", "AD"]],
-  ["import", "Import capture", ["AD"]],
+  ["import", "Upload collected data", ["FO", "ST", "MG", "AD"]],
   ["backup", "Backup and export", ["MG", "AD"]],
   ["users", "Users", ["AD"]],
   ["settings", "Settings", ["AD", "MG"]],
@@ -978,6 +982,7 @@ function render() {
   else if (ui.view === "capture") m.innerHTML = viewCapture();
   else if (ui.view === "backup") m.innerHTML = viewBackup();
   else if (ui.view === "users") m.innerHTML = viewUsers();
+  else if (ui.view === "edit") { const ea = byId(ui.app); m.innerHTML = ea && canEdit(ea) ? viewRegister(ea) : "<h1>Edit applicant details</h1><p>This record cannot be edited.</p>"; }
   if (LIVE && !CLOUD) m.insertAdjacentHTML("afterbegin", pilotNote());
   bindAfterRender();
 }
@@ -1269,9 +1274,10 @@ function bindSession() {
     ui.sessCats = null; ui.lastReg = { ...ui.lastReg, loc: S.ds || ui.lastReg.loc }; log(`Session setup saved: ${dev}${S.venue ? ", " + S.venue : ""}; ${S.categories.length} categories`); save(); toast("Session setup saved"); render();
   };
 }
-function viewRegister() {
+function viewRegister(ed) {
   const d = dist(ROLES.FO.scope), O = (v, t) => `<option value="${esc(v)}">${esc(t ?? v)}</option>`;
-  const S = sess();
+  const S = ed ? Object.assign({}, sess(), { saved: true, district: ed.district, ds: ed.ds }) : sess();
+  if (ed) return viewEdit(ed, S, O);
   return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${role === "FO" ? esc(d.name) : "all districts"}. Fields marked * are required; the rest can be completed later.${LIVE ? "" : " Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review."}</p>
   <form id="regForm" class="card" novalidate ${S.saved ? "" : 'style="opacity:.55;pointer-events:none" aria-disabled="true"'}>
   <h3>Registration details</h3><div class="grid g3">
@@ -1325,18 +1331,74 @@ function viewRegister() {
     <p class="small muted" style="margin:8px 0 0">The Indo-Lanka consultancy consent question is temporarily removed (SOP-01 changes, Point 03). The paper data-use consent stays required.</p></div>
   <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">Complete registration</button>${LIVE ? "" : '<button class="btn" type="button" data-fill="1">Fill sample data</button>'}<span class="small muted">District quota: ${DB.apps.filter((a) => a.district === ROLES.FO.scope && !CLOSED.includes(a.status) && a.status !== "DRF").length} / ${d.quota}</span></div></form>`;
 }
+function viewEdit(ed, S, O) {
+  const d = dist(ed.district) || dist(ROLES.FO.scope);
+  return `<h1>Edit applicant details</h1><p class="sub">${esc(ed.id || ed.rec)} · ${esc(ed.name)} · ${esc(STATUS[ed.status][0])}. Fields marked * are required${ed.status === "DRF" ? " before the registration can be completed" : ""}.</p>
+  <form id="regForm" class="card" novalidate data-edit="${esc(ed.id || ed.rec)}">
+  <h3>Registration details</h3><div class="grid g3">
+    <div class="field"><label class="req">Registration date</label><input name="regDate" type="date" value="${esc(ui.lastReg.date || today())}" max="${today()}"><span class="small muted">The actual date the applicant registered (not the system date)</span></div>
+    <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"><option value=""></option>${dsOptions(ui.lastReg.loc || S.ds || "", "")}</select><span class="small muted">Where the registration took place</span></div>
+  </div>
+  <h3>Location</h3><p class="small muted" style="margin:-4px 0 8px">District → DS division → GND name. The GND number and SARP code fill in from the master data; the SARP code cannot be changed.</p>
+  ${locFieldsHtml({ district: ed.district, ds: ed.ds, sarpCode: (resolveLocation(ed) || [])[4] || "", gnNo: ed.gnNo }, ed.id ? [ed.district] : role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code))}${ed.id ? '<p class="small muted" style="margin:-4px 0 8px">The district cannot change after the beneficiary ID is issued.</p>' : ""}${!resolveLocation(ed) && ed.gn ? `<div class="note small">Location typed at capture: ${esc([ed.ds, ed.gn].filter(Boolean).join(" · "))}. Choose it from the master data.</div>` : ""}
+  <div class="grid g3"><div class="field"><label>Agrarian Service Centre</label><input name="asc" maxlength="80"></div></div>
+  <h3>Personal details</h3><div class="grid g3">
+    <div class="field"><label class="req">Full name (as on NIC)</label><input name="name" maxlength="150"></div>
+    <div class="field"><label class="req">NIC number</label><input name="nic" placeholder="12 digits or 9 digits + V"><span class="err" id="nicErr"></span></div>
+    <div class="field"><label class="req">Date of birth</label><input name="dob" type="date"></div>
+    <div class="field"><label>Age (calculated)</label><input name="age" readonly tabindex="-1"><span class="small muted" id="ageHint"></span></div>
+    <div class="field"><label class="req">Gender (manual)</label><select name="gender">${O("", "")}${["Female", "Male", "Other", "Prefer not to say"].map((x) => O(x)).join("")}</select></div>
+    <div class="field"><label class="req">Preferred language</label><select name="lang">${["Tamil", "Sinhala", "English"].map((x) => O(x)).join("")}</select></div>
+    <div class="field"><label>Education</label><select name="edu">${O("", "")}${["Below G.C.E. O/L", "G.C.E. O/L", "G.C.E. A/L", "Vocational / NVQ", "Diploma", "Degree", "Postgraduate"].map((x) => O(x)).join("")}</select></div>
+    <div class="field"><label class="req">Mobile</label><input name="mobile" placeholder="07X XXX XXXX"></div>
+    <div class="field"><label>WhatsApp number</label><input name="whatsapp" placeholder="07X XXX XXXX" inputmode="tel"><label class="small" style="font-weight:400"><input type="checkbox" name="waSame"> Same as mobile</label></div>
+    <div class="field"><label>Email</label><input name="email" type="email" maxlength="120" placeholder="name@example.com"></div>
+    <div class="field"><label class="req">Permanent address</label><input name="address"></div>
+  </div>
+  <h3>Business and land</h3><div class="grid g3">
+    <div class="field"><label class="req">Proposed agribusiness</label><input name="business" maxlength="200"></div>
+    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${S.categories.map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
+    <div class="field" id="catOtherW" hidden><label class="req">Business category (type)</label><input name="catOther" maxlength="80"></div>
+    <div class="field"><label class="req">Type of business</label><select name="type">${O("", "")}${O("Start-up")}${O("Scale-up")}</select></div>
+    <div class="field"><label>Business registered?</label><select name="bizReg">${O("", "")}${O("Yes")}${O("No")}</select></div>
+    <div class="field" id="bizRegW" hidden><label>Registration number</label><input name="bizRegNo" maxlength="40"></div>
+    <div class="field" id="bizAuthW" hidden><label>Registering authority</label><input name="bizRegAuth" maxlength="100"></div>
+    <div class="field"><label>Land ownership</label><select name="landOwn">${O("", "")}${["Owned", "Leased", "Family-owned", "Other"].map((x) => O(x)).join("")}</select></div>
+    <div class="field"><label>Land extent (acres)</label><input name="landExtent" inputmode="decimal"></div>
+    <div class="field"><label>Related experience</label><input name="experience"></div>
+  </div>
+  <h3>Proposed financial plan <span class="small muted">(optional, LKR)</span></h3><div class="grid g4">
+    <div class="field"><label>Total investment</label><input name="finTotal" inputmode="numeric"></div><div class="field"><label>Own contribution</label><input name="finOwn" inputmode="numeric"></div>
+    <div class="field"><label>Bank loan</label><input name="finLoan" inputmode="numeric"></div><div class="field"><label>SARP contribution</label><input name="finSarp" inputmode="numeric"></div>
+  </div><p class="small muted" id="finHint"></p>
+  <h3>Existing resources <span class="small muted">(optional)</span></h3>
+  <div style="overflow-x:auto"><table class="fin"><thead><tr><th>Item (search the list)</th><th>Quantity</th><th>Unit</th><th>Condition / status</th><th>Remarks</th><th></th></tr></thead><tbody id="resEx"></tbody></table></div>
+  <div class="row" style="margin:6px 0 10px"><button type="button" class="btn small" data-addres="ex">+ Add row</button><span class="small bad" id="resExErr"></span></div>
+  <div class="field"><label>Existing resources: description</label><textarea name="resExText" rows="2" maxlength="1500" placeholder="e.g. 2 cows, small shed, dug well"></textarea></div>
+  <h3>Required resources <span class="small muted">(optional)</span></h3>
+  <div style="overflow-x:auto"><table class="fin"><thead><tr><th>Item (search the list)</th><th>Quantity</th><th>Unit</th><th>Estimated cost (LKR)</th><th>Priority</th><th>Remarks</th><th></th></tr></thead><tbody id="resRq"></tbody></table></div>
+  <div class="row" style="margin:6px 0 10px"><button type="button" class="btn small" data-addres="rq">+ Add row</button><span class="small bad" id="resRqErr"></span><span class="small muted" id="rqTot"></span></div>
+  <div class="field"><label>Required resources: description</label><textarea name="resRqText" rows="2" maxlength="1500" placeholder="e.g. polytunnel 20 x 8 m, drip kit"></textarea></div>
+  <p class="small muted">Pick items from the predefined list (type to search). If an item is not on the list, choose <b>Other (specify)</b> and type it.</p>
+  <div class="card" style="background:var(--grey-50);box-shadow:none"><h3>Consent and documents due at gate G1</h3>
+    <label class="row small"><input type="checkbox" name="consent"> Data-use consent: the applicant signed the form (version 1.0) and it is uploaded <b>(required)</b></label>
+    <label class="row small" style="margin-top:6px"><input type="checkbox" name="nicDoc"> NIC copy uploaded (front and back)</label>
+    <p class="small muted" style="margin:8px 0 0">The Indo-Lanka consultancy consent question is temporarily removed (SOP-01 changes, Point 03). The paper data-use consent stays required.</p></div>
+  <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">Save changes</button><button class="btn" type="button" data-open="${esc(ed.id || ed.rec)}">Cancel</button><span class="small muted">${ed.status === "DRF" ? "A draft can be saved with fields still missing; use Complete registration on the record when it is ready." : "Changes are checked and recorded in the record history and the audit log."}</span></div></form>`;
+}
 const CAPTURE_URL = (/\/demo\/[^/]*$/.test(location.pathname) ? "../" : "") + "capture-form/SARP_YED_Data_Capture.html";
 function viewCapture() {
-  return `<h1>Data capture form</h1><p class="sub">The offline pre-registration form used before go-live (18 November onwards). Records captured here are later loaded into the system under <b>Import capture</b> (System Administrator). For real applicants, download the form and use it on the capture laptop.</p>
+  return `<h1>Data capture form</h1><p class="sub">The offline pre-registration form used before go-live (18 November onwards). Records captured here are later loaded into the system under <b>Upload collected data</b>. For real applicants, download the form and use it on the capture laptop.</p>
   <div class="row" style="margin-bottom:12px"><a class="btn primary" href="${CAPTURE_URL}" target="_blank" rel="noopener">Open full screen</a><a class="btn" href="${CAPTURE_URL}" download="SARP_YED_Data_Capture.html">Download for offline use</a></div>
   <div class="card" style="padding:0;overflow:hidden"><iframe id="capFrame" src="${CAPTURE_URL}" title="SARP YED data capture form" style="width:100%;height:calc(100vh - 230px);min-height:640px;border:0;display:block"></iframe></div>
   <p class="small muted" id="capMissing" hidden>The form file was not found next to this demo. Open the demo from the website, or keep the capture-form folder beside the demo file.</p>`;
 }
 function viewImport() {
-  const last = (DB.imports || [])[0];
-  return `<h1>Import pre-registration capture</h1><p class="sub">FR-REG-018. Load the backup file from the offline data capture form (plain or password-protected). Each record keeps its capture reference, runs the same NIC, duplicate and age checks, and arrives as a Draft for the Field Officer to upload the consent and NIC scans and complete.</p>
-  <div class="card"><div class="row"><label class="btn primary">Choose capture backup file<input type="file" id="impFile" accept=".json,application/json" hidden></label><span class="small muted">SARP_YED_autosave_L1.json or a password-protected backup</span></div><div id="impPreview"></div></div>
-  ${last ? `<div class="card"><h2>Last import</h2><p class="small">${esc(last.time)} by ${esc(last.user)} · file ${esc(last.file)} · ${last.created} created (${last.draft} Draft, ${last.elr} eligibility review) · ${last.skipped} skipped</p></div>` : ""}`;
+  const last = (DB.imports || [])[0], tpl = (/\/demo\/[^/]*$/.test(location.pathname) ? "../" : "") + "templates/SARP_YED_Applicant_Upload_Template.xlsx";
+  return `<h1>Upload collected data</h1><p class="sub">Load applicants collected outside the system (for example the data collection from 18 November): the Excel upload template, the Excel export of the offline data capture form, or its backup file (plain or password-protected). Every row is checked (NIC, duplicates, age, district, location) and shown before anything is saved. Records arrive as Drafts: open each one, check and correct it with <b>Edit applicant details</b>, then <b>Complete registration</b>.${role === "FO" ? ` As a Field Officer you can upload only applicants from ${esc(dist(ROLES.FO.scope).name)}.` : ""}</p>
+  <div class="card"><h2>1 · Get the Excel template</h2><p class="small">One row per applicant on the <b>Applicants</b> sheet. Columns marked * are required. Optional resource rows go on the two resource sheets, linked by NIC number. The <b>Locations</b> sheet lists every District, DS division, GND name and SARP code; copy names from there exactly.</p><a class="btn" href="${tpl}" download>Download Excel template</a></div>
+  <div class="card"><h2>2 · Upload the file</h2><div class="row"><label class="btn primary">Choose file<input type="file" id="impFile" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><span class="small muted">Excel (.xlsx) template or capture export, or capture backup (.json)</span></div><div id="impPreview"></div></div>
+  ${last ? `<div class="card"><h2>Last upload</h2><p class="small">${esc(last.time)} by ${esc(last.user)} · file ${esc(last.file)} · ${last.created} created (${last.draft} Draft, ${last.elr} eligibility review) · ${last.skipped} skipped</p></div>` : ""}`;
 }
 function viewAudit() {
   return `<h1>Audit log</h1><p class="sub">Every action ${CLOUD ? "in the system" : LIVE ? "in this browser" : "in this demo"} is recorded with user, role and time (FR-AUD-001).</p><div class="card"><table><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Record</th></tr>${DB.audit.slice(0, 200).map((x) => `<tr><td class="small">${esc(x.time)}</td><td>${esc(x.user)}</td><td>${esc(x.role)}</td><td>${esc(x.action)}</td><td>${esc(x.ref)}</td></tr>`).join("")}</table></div>`;
@@ -1658,12 +1720,14 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document
 function closeModal() { $("#modalRoot").innerHTML = ""; }
 function checkList(c) { return `<ul class="checks">${c.map((x) => `<li><span class="${x.ok ? "ok" : "bad"}">${x.ok ? "✓" : "✗"}</span><span>${esc(x.t)}</span></li>`).join("")}</ul>`; }
 function securityKey(title, onOk) {
+  if (CLOUD) return modal(`<h2>${esc(title)}</h2><p>Please confirm.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mok">Confirm</button></div>`, () => ($("#mok").onclick = () => { closeModal(); onOk(); }));
   modal(`<h2>${esc(title)}</h2><p>Confirm with your security key (WebAuthn / FIDO2 step-up, SEC-IAM-08).</p><div class="key" id="keyBtn" title="Touch your security key">🔑</div><p class="small muted" style="text-align:center">Demo: click the key to simulate touching it.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button></div>`,
     () => $("#keyBtn").addEventListener("click", () => { $("#keyBtn").textContent = "✓"; setTimeout(() => { closeModal(); onOk(); }, 450); }));
 }
 function doAction(key, a) {
   const done = (msg) => { save(); closeModal(); if (msg) toast(msg); render(); };
   if (key === "complete" || key === "correct") return openEditRegistration(a);
+  if (key === "edit") { ui.view = "edit"; ui.app = a.id || a.rec; render(); window.scrollTo(0, 0); return; }
   if (key === "pmuRoute") return modal(`<h2>Refer to SARP PMU</h2><p>${esc(a.name)} answered <b>No</b> to Indo-Lanka consultancy consent, so the application is not assigned to an Indo-Lanka freelancer for drafting (FR-PRO-012). The SARP PMU decides how this applicant's proposal is prepared (decision 15).</p><div class="field"><label>Note for the PMU</label><input id="mr" value="Shortlisted; applicant declined Indo-Lanka consultancy services."></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mok">Refer to PMU</button></div>`,
     () => $("#mok").onclick = () => { a.pmuRoute = { by: me().user, date: today(), note: $("#mr").value.trim() }; a.history.push({ time: nowStr(), status: a.status, user: me().user, role: me().label, note: "Referred to SARP PMU: no Indo-Lanka consultancy (decision 15)" }); log("Referred to SARP PMU (consultancy consent No)", a); done("Referred to the SARP PMU"); });
   if (key === "confirmIne") return modal(`<h2>Confirm ineligible</h2><p>Only a Senior Team member can close a registration (FR-REG-011). The applicant gets an SMS explaining how to ask for a review within 30 days.</p>${checkList(a.eligibility.map((e) => ({ ok: false, t: e })))}<div class="field"><label class="req">Reason recorded on the file</label><textarea id="mr"></textarea></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn warn" id="mok">Confirm ineligible</button></div>`,
@@ -1932,6 +1996,30 @@ function resErrors(rows, label) {
     if (r.cost !== undefined && r.cost !== "" && !(Number(String(r.cost).replace(/,/g, "")) >= 0)) m.push(`${n}: cost must be a number`); });
   return m.join("; ");
 }
+function saveEdit(ed, a, o) {
+  a.consent = o.consent;
+  if (o.typedLoc) { a.district = a.district || ed.district; a.ds = a.ds || ed.ds; a.gn = ed.gn; a.gnNo = ed.gnNo; a.sarpCode = ed.sarpCode || ""; a.gnFromList = false; }
+  if (a.landOwn === "Other" && ed.landOwn && !["Owned", "Leased", "Family-owned", "Other"].includes(ed.landOwn)) a.landOwn = ed.landOwn;
+  const show = (v) => v == null || v === "" ? "(blank)" : typeof v === "object" ? (Array.isArray(v) ? `${v.length} row(s)` : "updated") : String(v);
+  const changes = Object.keys(EDIT_KEYS).filter((k) => JSON.stringify(ed[k] ?? "") !== JSON.stringify(a[k] ?? ""));
+  if (!o.nicDoc !== !(ed.docs && ed.docs.nic && ed.docs.nic.status !== "Missing")) changes.push("nicDoc");
+  if (!changes.length) { toast("No changes to save"); ui.view = "app"; render(); return; }
+  const text = changes.map((k) => k === "nicDoc" ? `NIC copy: ${o.nicDoc ? "collected" : "not collected"}` : ["resEx", "resRq", "finPlan"].includes(k) ? `${EDIT_KEYS[k]}: ${show(a[k])}` : `${EDIT_KEYS[k]}: ${show(ed[k])} → ${show(a[k])}`);
+  changes.filter((k) => k !== "nicDoc").forEach((k) => { ed[k] = a[k]; });
+  if (a.product !== undefined) ed.product = a.business;
+  ed.docs = ed.docs || {};
+  if (o.nicDoc && !(ed.docs.nic && ed.docs.nic.status !== "Missing")) ed.docs.nic = { status: "Uploaded", file: "nic_" + (ed.id || ed.rec).toLowerCase() + ".pdf", by: role, comment: "" };
+  if (!o.nicDoc && ed.docs.nic) ed.docs.nic = { status: "Missing", file: null, by: null, comment: "" };
+  if (ed.consent && !(ed.docs.consent && ed.docs.consent.status !== "Missing")) ed.docs.consent = { status: "Uploaded", file: "consent_" + (ed.id || ed.rec).toLowerCase() + ".pdf", by: role, comment: "" };
+  if (resolveLocation(ed) && !validateLocation(ed).length) delete ed.locIssue;
+  ed.edits = (ed.edits || []).concat([{ time: nowStr(), user: me().user, role: me().label, changes: text }]);
+  ed.history.push({ time: nowStr(), status: ed.status, user: me().user, role: me().label, note: "Details edited: " + text.join("; ") });
+  log("Applicant details edited: " + text.join("; "), ed);
+  let warn = "";
+  if (!["DRF", "ELR"].includes(ed.status)) { const fails = eligibility(ed, DB.apps); if (fails.length) { warn = " Check: " + fails.join("; "); ed.eligibility = fails; log("Eligibility check after edit: " + fails.join("; "), ed); } }
+  save(); ui.view = "app"; ui.app = ed.id || ed.rec; ui.tab = "overview"; render(); window.scrollTo(0, 0);
+  toast(`Saved ${changes.length} change(s).` + warn);
+}
 function bindRegister(form) {
   const F = (n) => form.elements.namedItem(n), show = (id, on) => { document.getElementById(id).hidden = !on; };
   const d = dist(ROLES.FO.scope);
@@ -1946,6 +2034,19 @@ function bindRegister(form) {
     $("#finHint").textContent = parts.some((x) => x) ? `Own + loan + SARP = ${lkr(parts.reduce((x, y) => x + (y || 0), 0))}` + (T ? ` · total ${lkr(T)}` + (parts.reduce((x, y) => x + (y || 0), 0) !== T ? " · does not match" : "") : "") + ((parts[2] || 0) > DB.cfg.maxGrant ? ` · SARP above ${lkr(DB.cfg.maxGrant)}` : "") : "";
   };
   F("nic").oninput = upd; F("dob").oninput = upd; ["finTotal", "finOwn", "finLoan", "finSarp"].forEach((n) => (F(n).oninput = upd));
+  const ed = form.dataset.edit ? byId(form.dataset.edit) : null;
+  if (ed) {
+    const setv = (n, v) => { const el = F(n); if (!el) return; if (el.tagName === "SELECT" && v && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`); el.value = v ?? ""; };
+    ["regDate", "regLoc", "asc", "name", "nic", "dob", "gender", "lang", "edu", "mobile", "whatsapp", "email", "address", "business", "type", "bizReg", "bizRegNo", "bizRegAuth", "landExtent", "experience", "resExText", "resRqText"].forEach((n) => setv(n, ed[n] == null ? "" : String(ed[n])));
+    const cats = [...F("category").options].map((o) => o.value);
+    if (ed.category && !cats.includes(ed.category)) { F("category").value = "__other__"; F("catOther").value = ed.category; } else F("category").value = ed.category || "";
+    F("landOwn").value = ["Owned", "Leased", "Family-owned", "Other"].includes(ed.landOwn) ? ed.landOwn : ed.landOwn ? "Other" : "";
+    if (ed.finPlan) { F("finTotal").value = ed.finPlan.total || ""; F("finOwn").value = ed.finPlan.own || ""; F("finLoan").value = ed.finPlan.loan || ""; F("finSarp").value = ed.finPlan.sarp || ""; }
+    (ed.resEx || []).forEach((r) => addResRow("ex", r)); (ed.resRq || []).forEach((r) => addResRow("rq", r));
+    F("consent").checked = !!ed.consent; F("nicDoc").checked = !!(ed.docs && ed.docs.nic && ed.docs.nic.status !== "Missing");
+    if (ed.whatsapp && ed.whatsapp === ed.mobile) { F("waSame").checked = true; F("whatsapp").readOnly = true; }
+    tog(); upd();
+  }
   ["category", "bizReg"].forEach((n) => (F(n).onchange = tog));
   F("waSame").onchange = () => { if (F("waSame").checked) F("whatsapp").value = F("mobile").value; F("whatsapp").readOnly = F("waSame").checked; };
   F("mobile").addEventListener("input", () => { if (F("waSame").checked) F("whatsapp").value = F("mobile").value; });
@@ -1959,27 +2060,30 @@ function bindRegister(form) {
     const val = (n) => String(F(n).value || "").trim();
     const L = readLoc(form.querySelector("[data-loc]")), cat = F("category").value === "__other__" ? val("catOther") : val("category");
     const req = [["Registration date", val("regDate")], ["Registration location", val("regLoc")], ["District", L.district], ["DS division", L.ds], ["GND name", L.sarpCode], ["Full name", val("name")], ["NIC", val("nic")], ["Date of birth", val("dob")], ["Gender", val("gender")], ["Mobile", val("mobile")], ["Permanent address", val("address")], ["Proposed agribusiness", val("business")], ["Business category", cat], ["Type of business", val("type")]];
-    const miss = req.filter((x) => !x[1]); if (miss.length) return toast("Required: " + miss.map((x) => x[0]).join(", "));
+    const strict = !ed || ed.status !== "DRF"; // a draft (for example an uploaded record) may be saved with fields still missing
+    const miss = req.filter((x) => !x[1] && (strict || ["Full name", "NIC"].includes(x[0]))); if (miss.length) return toast("Required: " + miss.map((x) => x[0]).join(", "));
     const p = parseNIC(val("nic")); if (!p) return toast("NIC format is not valid");
-    if (p.dob !== val("dob")) return toast(`Date of birth must match the NIC (${p.dob})`);
-    if (!/^0?7\d ?\d{3} ?\d{4}$/.test(val("mobile"))) return toast("Mobile must be 07X XXX XXXX");
-    if (val("regDate") > today()) return toast("Registration date cannot be in the future");
-    if (val("regDate") < "2026-01-01") return toast("Check the registration date: registration started in 2026");
+    if (val("dob") && p.dob !== val("dob")) return toast(`Date of birth must match the NIC (${p.dob})`);
+    if (val("mobile") && !/^0?7\d ?\d{3} ?\d{4}$/.test(val("mobile"))) return toast("Mobile must be 07X XXX XXXX");
+    if (val("regDate") && val("regDate") > today()) return toast("Registration date cannot be in the future");
+    if (val("regDate") && val("regDate") < "2026-01-01") return toast("Check the registration date: registration started in 2026");
     if (val("whatsapp") && !/^\+?\d{9,15}$/.test(val("whatsapp").replace(/[\s-]/g, ""))) return toast("WhatsApp number: digits only, e.g. 07X XXX XXXX");
     if (val("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("email"))) return toast("Email address is not valid");
-    const locErr = validateLocation(L); if (locErr.length) return toast("Location: " + locErr.join("; "));
+    const locErr = L.sarpCode || strict ? validateLocation(L) : []; if (locErr.length) return toast("Location: " + locErr.join("; "));
     const resEx = readResRows("ex"), resRq = readResRows("rq"), rErr = [resErrors(resEx, "Existing"), resErrors(resRq, "Required")].filter(Boolean).join(" · ");
     $("#resExErr").textContent = resErrors(resEx, "") || ""; $("#resRqErr").textContent = resErrors(resRq, "") || "";
     if (rErr) return toast(rErr);
     if (val("landExtent") && !(+val("landExtent") > 0)) return toast("Land extent must be a number greater than 0");
     const fin = ["finTotal", "finOwn", "finLoan", "finSarp"].map(num); if (fin.some((x) => x !== null && (!isFinite(x) || x < 0))) return toast("Financial plan amounts must be numbers, 0 or more");
-    if (!F("consent").checked || !F("nicDoc").checked) return toast("Gate G1: consent form and NIC copy must be uploaded");
+    if (!ed && (!F("consent").checked || !F("nicDoc").checked)) return toast("Gate G1: consent form and NIC copy must be uploaded");
     const dc = L.district, q = DB.apps.filter((a) => a.district === dc && !CLOSED.includes(a.status) && a.status !== "DRF").length;
-    if (q >= dist(dc).quota) return toast("District quota reached: Management override needed");
+    if (!ed && q >= dist(dc).quota) return toast("District quota reached: Management override needed");
+    if (ed && ed.id && dc !== ed.district) return toast("The district cannot change after the beneficiary ID is issued");
     const a = { rec: newRec(), id: null, status: "DRF", version: 1, district: dc, ds: L.ds, gn: L.gn, gnNo: L.gnNo, sarpCode: L.sarpCode, gnFromList: true, asc: val("asc"), name: val("name"), gender: val("gender"), dob: val("dob"), nic: val("nic").toUpperCase(), lang: val("lang"), edu: val("edu"), mobile: val("mobile"), address: val("address"), business: val("business"), category: cat, product: val("business"), type: val("type"), bizReg: val("bizReg"), bizRegNo: val("bizRegNo"), bizRegAuth: val("bizRegAuth"), landOwn: val("landOwn"), landExtent: val("landExtent") ? (+val("landExtent")).toFixed(2) : "", experience: val("experience"),
       finPlan: fin.some((x) => x !== null) ? { total: fin[0] || 0, own: fin[1] || 0, loan: fin[2] || 0, sarp: fin[3] || 0 } : null, resExText: val("resExText"), resRqText: val("resRqText"), resEx, resRq,
       whatsapp: val("whatsapp"), email: val("email"), regLoc: val("regLoc"), createdAt: nowStr(), stv: null, ministry: {}, minLog: [], exc: null, finFinal: null,
       consent: true, consultConsent: "", regDate: val("regDate"), capturedBy: sess().capturedBy, device: sess().device, venue: sess().venue, fo: me().user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
+    if (ed) return saveEdit(ed, a, { consent: F("consent").checked, nicDoc: F("nicDoc").checked, typedLoc: !L.sarpCode });
     DOCS.forEach((x) => { if (docApplies(a, x)) a.docs[x.k] = { status: "Missing", file: null, by: null, comment: "" }; });
     a.docs.nic = { status: "Uploaded", file: "nic_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" }; a.docs.consent = { status: "Uploaded", file: "consent_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" };
     ui.lastReg = { date: a.regDate, loc: a.regLoc };
@@ -1996,7 +2100,8 @@ let IMPORT = null;
 function bindImport() {
   $("#impFile").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    let data; try { data = JSON.parse(await f.text()); } catch (err) { return toast("That file is not a capture backup"); }
+    if (/\.xlsx$/i.test(f.name)) { try { return await previewImport({ records: recordsFromXlsx(await readXlsx(await f.arrayBuffer())) }, f.name); } catch (err) { return toast("Could not read the Excel file: " + err.message); } }
+    let data; try { data = JSON.parse(await f.text()); } catch (err) { return toast("That file is not an Excel file or a capture backup"); }
     if (!data || data.app !== "sarp-yed-capture") return toast("That file is not a SARP YED capture backup");
     if (data.enc) {
       return modal(`<h2>Password-protected backup</h2><div class="field"><label>Password</label><input type="password" id="pw"></div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mok">Open</button></div>`, () => { $("#pw").focus(); $("#mok").onclick = async () => {
@@ -2005,6 +2110,46 @@ function bindImport() {
     }
     previewImport(data, f.name);
   };
+}
+// Excel upload: the template and the capture form's Excel export use the same column names
+const UPLOAD_COLS = { "capture ref": "ref", "registration date": "regDate", "registration location (ds division)": "regLoc", "district": "district", "ds division": "ds", "gnd name": "gnName", "gn name": "gnName", "sarp code": "sarpCode", "gnd number": "gnNo", "gn number": "gnNo", "agrarian service centre": "asc", "full name (as on nic)": "name", "full name": "name", "nic number": "nic", "nic": "nic", "date of birth": "dob", "gender": "gender", "preferred language": "lang", "education qualification": "edu", "education": "edu", "mobile number": "mobile", "mobile": "mobile", "whatsapp number": "whatsapp", "email": "email", "permanent address": "address", "proposed agribusiness": "business", "business category": "category", "type of business": "type", "business registered": "bizReg", "business registration number": "bizRegNo", "registering authority": "bizRegAuth", "land / building ownership": "landOwn", "land ownership": "landOwn", "ownership (other)": "landOther", "land extent (acres)": "landExtent", "related experience (years)": "expYears", "related experience": "expText", "plan: total investment (lkr)": "finTotal", "plan: own contribution (lkr)": "finOwn", "plan: bank loan (lkr)": "finLoan", "plan: sarp contribution (lkr)": "finSarp", "existing resources (description)": "resExText", "required resources (description)": "resRqText", "data-use consent signed": "consent", "consent form ref": "consentRef", "nic copy collected": "nicCopy", "remarks": "remarks", "captured by": "capturedBy", "venue / session": "venue", "device": "device", "captured at": "capturedAt" };
+const normHead = (h) => String(h || "").replace(/\*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+function xlDate(v) {
+  if (v === "" || v == null) return "";
+  const t = String(v).trim();
+  if (/^\d{4,6}(\.\d+)?$/.test(t) && +t > 20000 && +t < 80000) return new Date(Math.round((+t - 25569) * 864e5)).toISOString().slice(0, 10);
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return t;
+}
+const xlText = (v) => { const t = String(v ?? "").trim(); return /^\d+\.0+$/.test(t) ? t.replace(/\.0+$/, "") : t; };
+const xlPhone = (v) => { let t = xlText(v).replace(/[\s-]/g, ""); if (/^\d{9}$/.test(t) && t[0] === "7") t = "0" + t; if (/^94\d{9}$/.test(t)) t = "0" + t.slice(2); return t; };
+function sheetObjects(sh) {
+  const rows = (sh && sh.rows) || []; const hi = rows.findIndex((r) => r.some((c) => normHead(c) === "nic number" || normHead(c) === "nic")); if (hi < 0) return [];
+  const head = rows[hi].map(normHead);
+  return rows.slice(hi + 1).filter((r) => r.some((c) => String(c ?? "").trim() !== "")).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
+function recordsFromXlsx(sheets) {
+  const find = (re) => sheets.find((x) => re.test(x.name));
+  const main = find(/^applicants$/i) || sheets[0];
+  const objs = sheetObjects(main).filter((o) => !/EXAMPLE ROW/i.test(String(o["full name (as on nic)"] || o["full name"] || ""))); if (!objs.length) throw new Error("No applicant rows found. Use the Applicants sheet of the template: the header row must include NIC number.");
+  const resKey = (o) => xlText(o["nic number"] || o["nic"]).toUpperCase() || xlText(o["capture ref"]);
+  const ex = {}, rq = {};
+  sheetObjects(find(/existing/i)).forEach((o) => { if (!xlText(o["item"]) || /EXAMPLE ROW/i.test(o["applicant"] || "")) return; (ex[resKey(o)] = ex[resKey(o)] || []).push({ item: xlText(o["item"]), qty: xlText(o["quantity"]), unit: xlText(o["unit"]), cond: xlText(o["condition / status"]), remarks: xlText(o["remarks"]) }); });
+  sheetObjects(find(/required/i)).forEach((o) => { if (!xlText(o["item"]) || /EXAMPLE ROW/i.test(o["applicant"] || "")) return; (rq[resKey(o)] = rq[resKey(o)] || []).push({ item: xlText(o["item"]), qty: xlText(o["quantity"]), unit: xlText(o["unit"]), cost: xlText(o["estimated cost (lkr)"]), priority: xlText(o["priority"]), remarks: xlText(o["remarks"]) }); });
+  return objs.map((o, n) => {
+    const c = { row: n + 1 };
+    Object.entries(o).forEach(([h, v]) => { const k = UPLOAD_COLS[h]; if (k && c[k] === undefined) c[k] = v; });
+    ["regDate", "dob"].forEach((k) => (c[k] = xlDate(c[k])));
+    ["mobile", "whatsapp"].forEach((k) => (c[k] = xlPhone(c[k])));
+    Object.keys(c).forEach((k) => { if (!["regDate", "dob", "mobile", "whatsapp", "row"].includes(k)) c[k] = xlText(c[k]); });
+    c.nic = c.nic.toUpperCase().replace(/\s/g, "");
+    const dd = DISTRICTS.find((d) => d.code === c.district.toUpperCase()); if (dd) c.district = dd.name;
+    c.consent = /^(yes|y|true|1|signed)$/i.test(c.consent) ? "Yes" : "No";
+    if (!c.ref) c.ref = `XL-${n + 1}`;
+    c.resEx = ex[c.nic] || ex[c.ref] || []; c.resRq = rq[c.nic] || rq[c.ref] || [];
+    return c;
+  });
 }
 function mapCapture(c) {
   const d = DISTRICTS.find((x) => x.name.toLowerCase() === String(c.district || "").toLowerCase());
@@ -2021,16 +2166,24 @@ function mapCapture(c) {
   if (lr) { Object.assign(a, { ds: lr[1], gn: lr[2], sarpCode: lr[4], gnNo: a.gnNo || lr[3], gnFromList: true }); const le = validateLocation(a); if (le.length) a.locIssue = le; } else { a.sarpCode = c.sarpCode || ""; a.gnFromList = false; a.locIssue = validateLocation(a).concat(validateLocation(a).length ? [] : ["GND name could not be matched to one SARP code"]); }
   return a;
 }
-function previewImport(data, file) {
+async function previewImport(data, file) {
   const rows = [], seen = new Set();
+  let inSystem = new Set(DB.apps.map((x) => x.nic));
+  if (CLOUD) { const nics = [...new Set((data.records || []).map((c) => String(c.nic || "").toUpperCase()).filter(Boolean))]; const { data: hit, error } = await sb.rpc("nics_in_system", { p_nics: nics }); if (error) return toast("Could not check for duplicates: " + error.message); (hit || []).forEach((n) => inSystem.add(n)); }
   for (const c of data.records || []) {
     const a = mapCapture(c), why = [];
     const nic = a.nic; let outcome;
     if (!a.district) outcome = ["skip", `District "${c.district}" is not a programme district`];
     else if (!a.consent) outcome = ["skip", "No data-use consent recorded"];
     else if (!parseNIC(nic)) outcome = ["skip", "NIC not valid"];
-    else if (DB.apps.some((x) => x.nic === nic) || seen.has(nic)) outcome = ["skip", "NIC already in the system (duplicate)"];
-    else { const fails = eligibility(a, DB.apps); outcome = fails.length ? ["elr", fails.join("; ")] : ["drf", a.locIssue ? `Location not on the master data (${a.locIssue.join("; ")}): choose it when completing, upload scans, complete` : `SARP code ${a.sarpCode}. Upload consent and NIC scans, then complete`]; }
+    else if (role === "FO" && a.district !== ROLES.FO.scope) outcome = ["skip", `Outside your district (${dist(a.district).name})`];
+    else if (inSystem.has(nic) || seen.has(nic)) outcome = ["skip", seen.has(nic) ? "NIC appears twice in this file" : "NIC already in the system (duplicate)"];
+    else {
+      const fails = eligibility(a, DB.apps), gaps = [["name", "name"], ["dob", "date of birth"], ["gender", "gender"], ["mobile", "mobile"], ["address", "address"], ["business", "agribusiness"], ["category", "category"], ["type", "type of business"], ["regDate", "registration date"]].filter(([k]) => !a[k]).map(([, t]) => t);
+      const pn = parseNIC(nic), dobBad = a.dob && pn && pn.dob !== a.dob;
+      const todo = (a.locIssue ? [`location not on the master data (${a.locIssue.join("; ")})`] : []).concat(dobBad ? [`date of birth ${a.dob} does not match the NIC (${pn.dob})`] : []).concat(gaps.length ? ["missing " + gaps.join(", ")] : []);
+      outcome = fails.length && !a.locIssue && !dobBad ? ["elr", fails.join("; ")] : ["drf", (fails.length ? fails.join("; ") + ". " : "") + (todo.length ? "To fix: " + todo.join("; ") : `SARP code ${a.sarpCode}. Check, upload consent and NIC scans, then complete`)];
+    }
     seen.add(nic); rows.push({ a, outcome });
   }
   IMPORT = { rows, file };
@@ -2042,7 +2195,8 @@ function previewImport(data, file) {
     let c = 0, el = 0, dr = 0;
     IMPORT.rows.forEach(({ a, outcome }) => {
       if (outcome[0] === "skip") return;
-      a.rec = "R" + pad(DB.apps.length + 1, 5);
+      a.rec = newRec(); a.history[0].note = a.history[0].note.replace("pre-registration capture", /\.xlsx$/i.test(IMPORT.file) ? "Excel upload " + IMPORT.file + " row" : "pre-registration capture");
+      if (a.eligibility.length === 0 && outcome[0] === "drf" && /^E\d/.test(outcome[1])) a.eligibility = outcome[1].split(". ")[0].split("; ");
       DOCS.forEach((x) => { if (docApplies(a, x)) a.docs[x.k] = { status: "Missing", file: null, by: null, comment: "" }; });
       DB.apps.push(a); c++;
       if (outcome[0] === "elr") { a.eligibility = outcome[1].split("; "); a.status = "ELR"; a.history.push({ time: nowStr(), status: "ELR", user: me().user, role: me().label, note: "Checks failed at import: " + outcome[1] }); el++; } else dr++;
@@ -2050,7 +2204,7 @@ function previewImport(data, file) {
     const sk = IMPORT.rows.length - c;
     DB.imports = DB.imports || []; DB.imports.unshift({ time: nowStr(), user: me().user, file: IMPORT.file, created: c, draft: dr, elr: el, skipped: sk });
     log(`Imported pre-registration capture ${IMPORT.file}: ${c} created (${dr} Draft, ${el} eligibility review), ${sk} skipped`);
-    IMPORT = null; save(); render(); toast(`Imported ${c} records. Switch to Management or Field Officer to see them.`);
+    IMPORT = null; save(); render(); toast(CLOUD ? `Uploading ${c} records to the database…` + (role === "AD" ? " (the System Administrator does not see applicant records; Field Officers and the Senior Team will)" : "") : `Imported ${c} records. Switch to Management or Field Officer to see them.`);
   });
 }
 document.addEventListener("click", (e) => {

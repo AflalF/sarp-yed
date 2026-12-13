@@ -846,7 +846,7 @@ test("TC-78", "Location", "Imported record with a location not on the master dat
     const rec = bk.records.find((r) => +r.dob.slice(0, 4) >= 1995); rec.district = "Vavuniya"; rec.ds = "Vavuniya South"; rec.gnName = "Not A Real GND"; delete rec.sarpCode;
     const f = path.join(OUT, "capture_badloc.json"); fs.writeFileSync(f, JSON.stringify({ ...bk, records: [rec] }));
     await h.role("AD"); await h.nav("import"); await page.setInputFiles("#impFile", f); await page.waitForTimeout(300);
-    expect(/Location not on the master data/.test(await page.textContent("#impPreview")), "not flagged in preview");
+    expect(/location not on the master data/i.test(await page.textContent("#impPreview")), "not flagged in preview");
     await page.click("#impGo"); await page.click("#keyBtn"); await page.waitForTimeout(700); const id = await page.evaluate(() => DB.apps[DB.apps.length - 1].rec);
     await h.role("FO"); await h.open(id); await h.act("Complete registration"); expect(/Choose the location/.test(await page.textContent(".modal")), "problem not shown");
     await page.selectOption("#eLoc [name=gn]", ""); await h.ok(); expect(/GND name is required/.test(await h.toast()) && (await h.status(id)) === "DRF", "completed without location");

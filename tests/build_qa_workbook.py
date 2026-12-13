@@ -6,6 +6,8 @@ from openpyxl.styles import Font, PatternFill, Alignment
 HERE = os.path.dirname(os.path.abspath(__file__)); CF = os.path.join(HERE, "capture-form", "out")
 commit = sys.argv[1] if len(sys.argv) > 1 else "(working copy)"
 rows = []
+for r in json.load(open(os.path.join(HERE, "upload", "out", "results.json"))):
+    rows.append((r["id"], r["area"], r["name"], r["result"], r.get("detail") or None))
 for r in json.load(open(os.path.join(HERE, "live", "live_results.json"))):
     rows.append((r["id"], r["area"], r["name"], r["result"], r.get("detail") or None))
 for r in json.load(open(os.path.join(HERE, "site", "out", "site_results.json"))):
