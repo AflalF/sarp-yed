@@ -692,7 +692,7 @@ function actionsFor(a) {
 const NAV = [
   ["dashboard", "Dashboard", ["FO", "ST", "FL", "RV", "MG", "SL", "GO", "MIN", "PMU", "AD"]],
   ["applicants", "Applicants", ["FO", "ST", "FL", "RV", "MG", "SL", "GO", "MIN", "PMU"]],
-  ["register", "New registration", ["FO"]],
+  ["register", "New registration", ["FO", "ST", "MG", "AD"]],
   ["report", "Applicant Summary Report", ["ST", "MG", "MIN"]],
   ["queue:ELR", "Eligibility review", ["ST", "FO", "MG"]],
   ["queue:REG", "Awaiting Senior Team verification", ["ST", "MG"]],
@@ -954,7 +954,7 @@ function viewSession() {
     <div class="field"><label>Target number of applicants</label><input id="sTarget" type="number" min="1" max="2000" value="${esc(S.target)}"></div>
     <div class="field"><label>Youth age band: from</label><input value="${DB.cfg.ageMin}" readonly title="Programme rule, set in Settings"></div>
     <div class="field"><label>Youth age band: to</label><input value="${DB.cfg.ageMax}" readonly title="Programme rule, set in Settings"><span class="small muted">Programme rule, set by the Administrator in Settings</span></div>
-    <div class="field"><label>Session district (optional)</label><select id="sDist">${O("", "None")}${[ROLES.FO.scope].map((c) => O(c, dist(c).name, S.district === c)).join("")}</select></div>
+    <div class="field"><label>Session district (optional)</label><select id="sDist">${O("", "None")}${(role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code)).map((c) => O(c, dist(c).name, S.district === c)).join("")}</select></div>
     <div class="field"><label>Session DS division (optional)</label><select id="sDS" ${d ? "" : "disabled"}>${O("", d ? "None" : "Choose district first")}${d ? d.ds.map((x) => O(x, x, S.ds === x)).join("") : ""}</select><span class="small muted">New entries start with this district and DS division; it can still be changed per applicant.</span></div>
   </div>
   <div class="field" style="margin-top:6px"><label>Business categories shown in the form</label>
@@ -983,7 +983,7 @@ function bindSession() {
 function viewRegister() {
   const d = dist(ROLES.FO.scope), O = (v, t) => `<option value="${esc(v)}">${esc(t ?? v)}</option>`;
   const S = sess();
-  return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${esc(d.name)}. Fields marked * are required; the rest can be completed later. Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review.</p>
+  return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${role === "FO" ? esc(d.name) : "all districts"}. Fields marked * are required; the rest can be completed later. Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review.</p>
   <form id="regForm" class="card" novalidate ${S.saved ? "" : 'style="opacity:.55;pointer-events:none" aria-disabled="true"'}>
   <h3>Registration details</h3><div class="grid g3">
     <div class="field"><label class="req">Registration date</label><input name="regDate" type="date" value="${esc(ui.lastReg.date || today())}" max="${today()}"><span class="small muted">The actual date the applicant registered (not the system date)</span></div>
@@ -1685,14 +1685,15 @@ function bindRegister(form) {
     const a = { rec: "R" + pad(DB.apps.length + 1, 5), id: null, status: "DRF", version: 1, district: dc, ds: L.ds, gn: L.gn, gnNo: L.gnNo, sarpCode: L.sarpCode, gnFromList: true, asc: val("asc"), name: val("name"), gender: val("gender"), dob: val("dob"), nic: val("nic").toUpperCase(), lang: val("lang"), edu: val("edu"), mobile: val("mobile"), address: val("address"), business: val("business"), category: cat, product: val("business"), type: val("type"), bizReg: val("bizReg"), bizRegNo: val("bizRegNo"), bizRegAuth: val("bizRegAuth"), landOwn: val("landOwn"), landExtent: val("landExtent") ? (+val("landExtent")).toFixed(2) : "", experience: val("experience"),
       finPlan: fin.some((x) => x !== null) ? { total: fin[0] || 0, own: fin[1] || 0, loan: fin[2] || 0, sarp: fin[3] || 0 } : null, resExText: val("resExText"), resRqText: val("resRqText"), resEx, resRq,
       whatsapp: val("whatsapp"), email: val("email"), regLoc: val("regLoc"), createdAt: nowStr(), stv: null, ministry: {}, minLog: [], exc: null, finFinal: null,
-      consent: true, consultConsent: "", regDate: val("regDate"), capturedBy: sess().capturedBy, device: sess().device, venue: sess().venue, fo: ROLES.FO.user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
+      consent: true, consultConsent: "", regDate: val("regDate"), capturedBy: sess().capturedBy, device: sess().device, venue: sess().venue, fo: me().user, eligibility: [], interview: null, assignment: null, sections: {}, fin: null, gov: [], docs: {}, bank: null, sarp: [], history: [{ time: nowStr(), status: "DRF", user: me().user, role: me().label, note: "Registration started" }], comments: [] };
     DOCS.forEach((x) => { if (docApplies(a, x)) a.docs[x.k] = { status: "Missing", file: null, by: null, comment: "" }; });
     a.docs.nic = { status: "Uploaded", file: "nic_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" }; a.docs.consent = { status: "Uploaded", file: "consent_" + a.rec.toLowerCase() + ".pdf", by: "FO", comment: "" };
     ui.lastReg = { date: a.regDate, loc: a.regLoc };
     const fails = eligibility(a, DB.apps); DB.apps.push(a); a.eligibility = fails;
     if (fails.length) { setStatus(a, "ELR", "Checks failed: " + fails.join("; ")); toast("A check failed: sent to eligibility review (no automatic rejection)"); }
     else { issueId(a); setStatus(a, "REG", "Eligibility passed; ID " + a.id + " issued"); toast(`Registered ${a.id}. SMS sent to the applicant in ${a.lang}.`); }
-    save(); ui.view = "app"; ui.app = a.id || a.rec; ui.tab = "overview"; render();
+    save(); if (role === "AD") { ui.view = "register"; render(); return; } // the administrator cannot open applicant records; stay on a fresh form
+    ui.view = "app"; ui.app = a.id || a.rec; ui.tab = "overview"; render();
   };
 }
 const unb64 = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
