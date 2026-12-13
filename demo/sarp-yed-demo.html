@@ -589,7 +589,8 @@ function applyLogos() {
 }
 function saveLogo(k, dataUrl) {
   if (dataUrl) LOGOS[k] = dataUrl; else delete LOGOS[k];
-  try { localStorage.setItem(LOGO_KEY, JSON.stringify(LOGOS)); } catch (e) { toast("The browser could not store this image; it will show until the page is reloaded."); }
+  if (CLOUD) sb.from("settings").update({ value: LOGOS }).eq("key", "logos").then(({ error }) => toast(error ? "Logo not saved: " + error.message : "Logo saved for all users"));
+  else try { localStorage.setItem(LOGO_KEY, JSON.stringify(LOGOS)); } catch (e) { toast("The browser could not store this image; it will show until the page is reloaded."); }
   applyLogos(); render();
 }
 
@@ -689,6 +690,7 @@ async function cloudLoad() {
   let audit = [];
   if (role === "MG" || role === "AD") { const { data } = await sb.from("audit_log").select("at,user_name,role,action,ref").order("id", { ascending: false }).limit(1000); audit = (data || []).map((r) => ({ time: r.at.replace("T", " ").slice(0, 16), user: r.user_name || "System", role: r.role ? ROLES[r.role].label : "", action: r.action, ref: r.ref || "", _s: true })); }
   let sess = null; try { sess = JSON.parse(localStorage.getItem("sarp-yed-cloud-session") || "null"); } catch (e) {}
+  if (S.logos) { LOGOS = S.logos; applyLogos(); }
   DB = { apps: apps.map((r) => r.data), counters: {}, audit, cfg: Object.assign(emptyData().cfg, S.cfg || {}), people: S.people || { st: [], fl: [] }, session: sess || emptyData().session, imports: [], lastBackup: "" };
   SNAP = new Map(apps.map((r) => [r.rec, JSON.stringify(r.data)])); lastPull = apps.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), "1970-01-01");
   setSync("ok", `Saved · ${DB.apps.length} record(s)`);
@@ -704,7 +706,7 @@ async function cloudPull() {
 function quietRender() { if (document.querySelector(".modal") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.closest("main"))) return; render(); }
 function cloudSave() { if (!CLOUD) return; try { localStorage.setItem("sarp-yed-cloud-session", JSON.stringify(DB.session || {})); } catch (e) {} if (syncing) { syncAgain = true; return; } syncing = cloudSync().finally(() => { syncing = null; if (syncAgain) { syncAgain = false; cloudSave(); } }); }
 async function cloudSync() {
-  setSync("busy", "Saving…"); let failed = 0, done = 0, notes = [];
+  setSync("busy", "Saving…"); let failed = 0, done = 0, notes = []; const refMap = {};
   for (const a of DB.apps.slice()) {
     const cur = JSON.stringify(a), prev = SNAP.get(a.rec);
     if (prev === cur) continue;
@@ -716,17 +718,18 @@ async function cloudSync() {
     if (res.error) {
       failed++; notes.push(`${a.name || a.rec}: ${res.error.message.replace(/^.*?: /, "")}`);
       if (!isNew) { const { data } = await sb.from("applicants").select("rec,data").eq("rec", a.rec).maybeSingle(); const i = DB.apps.indexOf(a); if (data && i >= 0) { DB.apps[i] = data.data; SNAP.set(data.rec, JSON.stringify(data.data)); } else if (i >= 0) { DB.apps.splice(i, 1); SNAP.delete(a.rec); } }
-      else { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); }
+      else { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); refMap[oldRec] = oldRec + " (not saved)"; }
       continue;
     }
     done++;
-    if (!res.data) { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); notes.push(`${a.name}: saved (records are not visible to the System Administrator)`); continue; }
+    if (!res.data) { const i = DB.apps.indexOf(a); if (i >= 0) DB.apps.splice(i, 1); refMap[oldRec] = "new record (saved)"; notes.push(`${a.name}: saved (records are not visible to the System Administrator)`); continue; }
     Object.keys(a).forEach((k) => { if (!(k in res.data.data)) delete a[k]; }); Object.assign(a, res.data.data);
-    SNAP.set(a.rec, JSON.stringify(a)); if (oldRec !== a.rec) SNAP.delete(oldRec); if (res.data.updated_at > lastPull) lastPull = res.data.updated_at;
+    SNAP.set(a.rec, JSON.stringify(a)); if (oldRec !== a.rec) { SNAP.delete(oldRec); refMap[oldRec] = a.id || a.rec; } if (res.data.updated_at > lastPull) lastPull = res.data.updated_at;
     if (ui.app && (ui.app === oldRec || (oldId && ui.app === oldId))) ui.app = a.id || a.rec;
     if (isNew && a.id) notes.push(`Saved: ${a.name} is ${a.id}` + (a.status === "ELR" ? " (eligibility review)" : ""));
     else if (isNew && a.status === "ELR") notes.push(`Saved: ${a.name} went to eligibility review` + ((a.eligibility || []).some((x) => /server/.test(x)) ? " (NIC already on another record)" : ""));
   }
+  DB.audit.forEach((x) => { if (refMap[x.ref]) x.ref = refMap[x.ref]; });
   const toSend = DB.audit.filter((x) => !x._s).reverse();
   if (toSend.length) { const { error } = await sb.from("audit_log").insert(toSend.map((x) => ({ action: x.action, ref: x.ref || null }))); if (!error) toSend.forEach((x) => (x._s = true)); }
   if (role !== "AD") for (const k of ["cfg", "people"]) if (JSON.stringify(DB[k]) !== JSON.stringify(SETTINGS_SNAP[k])) { DB[k] = JSON.parse(JSON.stringify(SETTINGS_SNAP[k] || DB[k])); notes.push("Settings can only be changed by the System Administrator"); }
@@ -936,7 +939,7 @@ function pilotNote() {
 // ---------- Backup and export (pilot safety) ----------
 function viewBackup() {
   const n = DB.apps.length;
-  return `<h1>Backup and export</h1><p class="sub">${CLOUD ? `Records are kept in the SARP YED database, which is backed up by the hosting service. This page gives you a copy of the ${n} record(s) you can see under your role, for offline reference or reporting. Keep any copy in the project's secured folder.` : `Everything in this system is stored in this browser only. Download a backup at the end of each day and keep it in the project's secured folder. ${n} applicant record(s) here.`}</p>
+  return `<h1>Backup and export</h1><p class="sub">${CLOUD ? `Records are kept in the SARP YED database. This page gives you a copy of the ${n} record(s) you can see under your role, for offline reference or reporting; Management should download one at least weekly until automatic daily database backups are switched on. Keep any copy in the project's secured folder.` : `Everything in this system is stored in this browser only. Download a backup at the end of each day and keep it in the project's secured folder. ${n} applicant record(s) here.`}</p>
   <div class="grid g2"><div class="card"><h2>Backup</h2><p class="small">A complete copy (applicants, decisions, audit log, settings) that can be restored on this or another computer.</p><div class="field"><label>Password (optional, recommended)</label><input id="bkPw" type="password" placeholder="Leave blank for an unprotected file" autocomplete="new-password"></div><button class="btn primary" id="bkDl">Download backup</button><p class="small muted">Last backup: ${esc(DB.lastBackup || "never")}</p></div>
   ${CLOUD ? "" : `<div class="card"><h2>Restore</h2><p class="small">Replaces everything in this browser with the backup file. Use it to move to another computer or recover after the browser was cleared.</p><input type="file" id="bkUp" accept=".json"><div class="field" style="margin-top:8px"><label>Password (if the backup has one)</label><input id="bkUpPw" type="password" autocomplete="off"></div><button class="btn" id="bkRestore">Restore backup</button></div>`}
   <div class="card"><h2>Export to Excel</h2><p class="small">All applicants with registration, location and SOP-01 decisions, one row each.</p><button class="btn" id="bkXlsx" ${n ? "" : "disabled"}>Export applicants (Excel)</button></div>
@@ -994,7 +997,7 @@ function viewDashboard() {
   const quota = DISTRICTS.map((d) => { const n = DB.apps.filter((a) => a.district === d.code && !CLOSED.includes(a.status) && a.status !== "DRF").length; return [d, n]; });
   const wl = FREELANCERS.map((f) => { const mine = DB.apps.filter((a) => a.assignment && a.assignment.freelancer === f); const open = mine.filter((a) => ["ASG", "PIP", "RFC", "FNF"].includes(a.status)); return [f, open.length, open.filter((a) => a.assignment.target < today()).length, mine.length]; });
   const totalGrant = DB.apps.filter((a) => ["PMA", "AFS", "SUB", "USR", "SAP"].includes(a.status) && a.fin).reduce((s, a) => s + finCalc(a.fin, DB.cfg).G, 0);
-  return `<h1>Dashboard</h1><p class="sub">${role === "FO" ? "Your district: Vavuniya. " : role === "FL" ? "Your assigned applicants. " : role === "GO" ? "Submitted applications in your scope. " : role === "MIN" ? "Senior Team Verified applicants released to the Ministry. " : ""}Programme target: 1,600 beneficiaries · up to LKR 900,000 grant each · ${LIVE ? `${DB.apps.length} applicant(s) recorded in this browser.` : `this demo holds ${DB.apps.length} sample records.`}</p>
+  return `<h1>Dashboard</h1><p class="sub">${role === "FO" ? `Your district: ${esc(dist(me().scope).name)}. ` : role === "FL" ? "Your assigned applicants. " : role === "GO" ? "Submitted applications in your scope. " : role === "MIN" ? "Senior Team Verified applicants released to the Ministry. " : ""}Programme target: 1,600 beneficiaries · up to LKR 900,000 grant each · ${CLOUD ? (role === "AD" ? "The System Administrator manages users, settings and master data and does not see applicant records." : `${DB.apps.length} applicant(s) in your scope.`) : LIVE ? `${DB.apps.length} applicant(s) recorded in this browser.` : `this demo holds ${DB.apps.length} sample records.`}</p>
   <div class="grid g6">${k.map(([l, v]) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${esc(l)}</div></div>`).join("")}</div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h2>Pipeline by status</h2><p class="small muted" style="margin-top:-6px">One continuous status: Registered → Senior Team Verified → Screened → Physically Verified → Cleared for Proposal → Project Assigned → Financials Finalised → Report Done → Report Approved → Submitted → Approved.</p>${rows.map(([key, label, n]) => `<div class="hbar"><span>${pillFor(key)}</span><div class="bar"><span style="width:${n / max * 100}%"></span></div><span class="num">${n}</span></div>`).join("") || '<p class="muted">Nothing in your scope yet.</p>'}</div>
@@ -1185,7 +1188,7 @@ function viewSession() {
   const O = (v, t, sel) => `<option value="${esc(v)}" ${sel ? "selected" : ""}>${esc(t ?? v)}</option>`;
   return `<div class="card" id="sessCard" style="margin-bottom:14px"><h2>Session setup</h2>
   <div class="grid g4">
-    <div class="field"><label class="req">Captured by (your name)</label><input id="sCapturer" maxlength="60" value="${esc(S.capturedBy || (LIVE ? pilotName() : ""))}"></div>
+    <div class="field"><label class="req">Captured by (your name)</label><input id="sCapturer" maxlength="60" value="${esc(S.capturedBy || (CLOUD ? me().user : LIVE ? pilotName() : ""))}"></div>
     <div class="field"><label class="req">Device code (unique per device)</label><input id="sDevice" maxlength="12" placeholder="e.g. L1" value="${esc(S.device)}"></div>
     <div class="field"><label>Venue / session</label><input id="sVenue" maxlength="80" value="${esc(S.venue)}"></div>
     <div class="field"><label>Target number of applicants</label><input id="sTarget" type="number" min="1" max="2000" value="${esc(S.target)}"></div>
@@ -1287,7 +1290,7 @@ function viewImport() {
   ${last ? `<div class="card"><h2>Last import</h2><p class="small">${esc(last.time)} by ${esc(last.user)} · file ${esc(last.file)} · ${last.created} created (${last.draft} Draft, ${last.elr} eligibility review) · ${last.skipped} skipped</p></div>` : ""}`;
 }
 function viewAudit() {
-  return `<h1>Audit log</h1><p class="sub">Every action ${LIVE ? "in this browser" : "in this demo"} is recorded with user, role and time (FR-AUD-001).</p><div class="card"><table><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Record</th></tr>${DB.audit.slice(0, 200).map((x) => `<tr><td class="small">${esc(x.time)}</td><td>${esc(x.user)}</td><td>${esc(x.role)}</td><td>${esc(x.action)}</td><td>${esc(x.ref)}</td></tr>`).join("")}</table></div>`;
+  return `<h1>Audit log</h1><p class="sub">Every action ${CLOUD ? "in the system" : LIVE ? "in this browser" : "in this demo"} is recorded with user, role and time (FR-AUD-001).</p><div class="card"><table><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Record</th></tr>${DB.audit.slice(0, 200).map((x) => `<tr><td class="small">${esc(x.time)}</td><td>${esc(x.user)}</td><td>${esc(x.role)}</td><td>${esc(x.action)}</td><td>${esc(x.ref)}</td></tr>`).join("")}</table></div>`;
 }
 function viewSettings() {
   const c = DB.cfg, ro = role !== "AD";
@@ -1297,10 +1300,10 @@ function viewSettings() {
   <div class="field"><label>Maximum SARP grant (LKR)</label><input ${ro ? "disabled" : ""} data-cfg="maxGrant" type="number" value="${c.maxGrant}"></div><div class="field"><label>Project value (LKR)</label><input ${ro ? "disabled" : ""} data-cfg="projectValue" type="number" value="${c.projectValue}"></div>
   <div class="field"><label>Project value rule (decision pending with SARP PMU)</label><select ${ro ? "disabled" : ""} data-cfg="projectRule"><option value="ceiling" ${c.projectRule === "ceiling" ? "selected" : ""}>Ceiling (≤ project value)</option><option value="fixed" ${c.projectRule === "fixed" ? "selected" : ""}>Fixed (= project value)</option></select></div>
   <div class="field"><label>AI drafting</label><select ${ro ? "disabled" : ""} data-cfg="aiEnabled"><option value="true" ${c.aiEnabled ? "selected" : ""}>Enabled (lawful basis recorded, payload test passed, DPO signed off)</option><option value="false" ${!c.aiEnabled ? "selected" : ""}>Disabled</option></select></div></div>
-  <p class="small muted">Values marked as decisions in Section 15.1 of the specification are demo defaults.</p></div>
-  <div class="card"><h2>Districts and quotas (demo split of 1,600)</h2><table><tr><th>Code</th><th>District</th><th>Province</th><th class="num">Quota</th></tr>${DISTRICTS.map((d) => `<tr><td>${d.code}</td><td>${d.name}</td><td>${d.province}</td><td class="num">${d.quota}</td></tr>`).join("")}</table>
+  <p class="small muted">Values marked as decisions in Section 15.1 of the specification are ${LIVE ? "starting values until those decisions are made" : "demo defaults"}.</p></div>
+  <div class="card"><h2>Districts and quotas (${LIVE ? "split of 1,600, to be confirmed" : "demo split of 1,600"})</h2><table><tr><th>Code</th><th>District</th><th>Province</th><th class="num">Quota</th></tr>${DISTRICTS.map((d) => `<tr><td>${d.code}</td><td>${d.name}</td><td>${d.province}</td><td class="num">${d.quota}</td></tr>`).join("")}</table>
   <h2 style="margin-top:16px">Interview scorecard</h2><table><tr><th>Criterion</th><th class="num">Weight</th></tr>${SCORE.map((s) => `<tr><td>${s[0]}</td><td class="num">${s[2]}</td></tr>`).join("")}</table><p class="small muted">Bands: 70–100 Shortlisted · 50–69.9 On hold · below 50 Not shortlisted.</p></div></div>
-  <div class="card" style="margin-top:14px"><h2>Branding</h2><p class="small muted" style="margin-top:-4px">Upload the official logo files supplied by the SARP PMU. They appear in the header and are kept in this browser only (Reset demo data does not remove them). PNG, JPG or SVG, up to 1 MB.</p>
+  <div class="card" style="margin-top:14px"><h2>Branding</h2><p class="small muted" style="margin-top:-4px">Upload the official logo files supplied by the SARP PMU. They appear in the header ${CLOUD ? "for everyone who signs in" : "and are kept in this browser only (Reset demo data does not remove them)"}. PNG, JPG or SVG, up to 1 MB.</p>
   <div class="grid g3">${[["gov", "Government of Sri Lanka emblem"], ["min", "Ministry of Agriculture / SARP logo"]].map(([k, label]) => `<div><div class="field"><label>${label}</label></div><div class="logo-slot">${LOGOS[k] ? `<img src="${LOGOS[k]}" alt="${label}">` : '<span class="small muted">No logo uploaded</span>'}</div>
   ${ro ? "" : `<div class="row"><label class="btn small">Upload<input type="file" accept="image/png,image/jpeg,image/svg+xml" data-logo="${k}" hidden></label>${LOGOS[k] ? `<button class="btn small warn" data-logorm="${k}">Remove</button>` : ""}</div>`}</div>`).join("")}
   <div><div class="field"><label>Indo-Lanka Greenhouse and Agri Solutions</label></div><div class="logo-slot"><img src="${$("#logoIL").src}" alt="Indo-Lanka logo"></div><p class="small muted">Built in.</p></div></div></div>
