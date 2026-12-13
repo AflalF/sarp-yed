@@ -630,7 +630,7 @@ function setSync(state, msg) { SYNC = { state, msg }; const el = $("#syncState")
 async function pageAll(q) { const out = []; for (let from = 0; ; from += 1000) { const { data, error } = await q().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
 function pilotLeft() { try { const d = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); return d && Array.isArray(d.apps) ? d.apps.length : 0; } catch (e) { return 0; } }
 function newPasswordScreen() {
-  document.querySelector(".layout").innerHTML = `<main style="display:flex;justify-content:center;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
+  document.querySelector(".layout").innerHTML = `<main style="grid-column:1 / -1;display:flex;justify-content:center;align-items:flex-start;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
   <h1 style="margin-top:0">Choose your password</h1><p>You signed in with a temporary password from the System Administrator. Choose your own password to continue.</p>
   <div class="field"><label class="req">New password</label><input id="np1" type="password" autocomplete="new-password"><span class="small muted">At least 10 characters.</span></div>
   <div class="field"><label class="req">Type it again</label><input id="np2" type="password" autocomplete="new-password"></div>
@@ -648,7 +648,7 @@ function newPasswordScreen() {
   };
 }
 function authScreen(mode, note) {
-  document.querySelector(".layout").innerHTML = `<main style="display:flex;justify-content:center;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
+  document.querySelector(".layout").innerHTML = `<main style="grid-column:1 / -1;display:flex;justify-content:center;align-items:flex-start;padding:40px 16px"><div class="card" style="max-width:420px;width:100%">
   <h1 style="margin-top:0">${mode === "signup" ? "Create an account" : mode === "reset" ? "Reset password" : mode === "wait" ? "Waiting for access" : "Sign in"}</h1>
   ${note ? `<div class="info small" style="margin-bottom:12px">${note}</div>` : ""}${pilotLeft() ? `<div class="note small" style="margin-bottom:12px">This browser still holds <b>${pilotLeft()}</b> record(s) from the earlier pilot (stored only on this computer). <a href="#" id="pilotDl">Download them</a> and send the file to the System Administrator so they can be entered in the live system.</div>` : ""}
   ${mode === "wait" ? `<p>Your account <b>${esc(PROFILE && PROFILE.email || "")}</b> has no role yet. The System Administrator gives you a role and district in <b>Users</b>. Sign in again after that.</p><button class="btn" id="aOut">Sign out</button>` : `
@@ -679,6 +679,7 @@ function authScreen(mode, note) {
   go.onclick = submit; document.querySelectorAll(".card input").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); }));
 }
 async function cloudBoot(cfg) {
+  $("#modeBadge").textContent = "SARP YED DATABASE"; document.title = "SARP YED Management System";
   sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   CLOUD = true;
   const { data: { session } } = await sb.auth.getSession();
@@ -830,7 +831,7 @@ async function boot() {
   if (cfg) {
     loadLogos();
     try { await loadScript("vendor/supabase-js-2.120.0.js"); await cloudBoot(cfg); }
-    catch (e) { document.querySelector(".layout").innerHTML = `<main style="padding:40px"><div class="card"><h1>Cannot reach the SARP YED database</h1><p>${esc(e.message || String(e))}</p><p>Check the internet connection and reload. Nothing has been saved in this browser.</p><button class="btn primary" onclick="location.reload()">Reload</button></div></main>`; }
+    catch (e) { document.querySelector(".layout").innerHTML = `<main style="grid-column:1 / -1;padding:40px"><div class="card"><h1>Cannot reach the SARP YED database</h1><p>${esc(e.message || String(e))}</p><p>Check the internet connection and reload. Nothing has been saved in this browser.</p><button class="btn primary" onclick="location.reload()">Reload</button></div></main>`; }
     return;
   }
   load(); applyPilotName(); loadLogos();
