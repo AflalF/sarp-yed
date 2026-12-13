@@ -5,7 +5,19 @@ const res=[];const ok=(id,area,n,c,d='')=>{res.push({id,area,name:n,result:c?'PA
 const newPage=async(vp={width:1366,height:900})=>{const ctx=await b.newContext({viewport:vp,acceptDownloads:true});const p=await ctx.newPage();p.errs=[];p.ext=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.errs.push(m.text())});p.on('dialog',d=>d.accept());p.on('request',r=>{const u=r.url();if(!u.startsWith('http://localhost:8766')&&!u.startsWith('data:')&&!u.startsWith('blob:'))p.ext.push(u)});return p;};
 let p=await newPage();
 // ---- site structure
-let r=await p.goto(BASE);ok('S-01','Site','Main page loads (HTTP 200) and is the demo',r.status()===200&&(await p.title())==='SARP YED Demo',r.status()+' '+await p.title());
+const DEMO=BASE+'demo/sarp-yed-demo.html';
+{const q=await newPage();const rr=await q.goto(BASE);await q.waitForTimeout(300);const nm=await q.locator('.modal #pn').count();await q.fill('#pn','QA Tester');await q.click('#mok');
+ok('S-01','Site','Main page loads (HTTP 200) as the empty pilot: no sample data, pilot badge, asks for the user name',rr.status()===200&&(await q.title())==='SARP YED Management System (pilot)'&&nm===1&&(await q.evaluate(()=>DB.apps.length))===0&&/PILOT/.test(await q.textContent('#modeBadge')),await q.title());
+const navs=await q.$$eval('[data-nav]',x=>x.map(y=>y.textContent));ok('S-24','Pilot','Pilot has Backup and export, no Reset demo data, no sample-fill button, pilot notice on every page',navs.includes('Backup and export')&&!(await q.locator('[data-act=reset]').count())&&/Pilot\./.test(await q.textContent('.pilot-note'))&&await (async()=>{await q.selectOption('#roleSel','FO');await q.click('[data-nav="register"]');return (await q.locator('[data-fill]').count())===0;})(),navs.join('|'));
+const ro=await q.$$eval('#roleSel option',o=>o.map(x=>x.textContent));ok('S-25','Pilot','Role list shows roles only (no sample people) and your name in the header',ro.every(x=>!/—/.test(x))&&/QA Tester/.test(await q.textContent('#who')),ro[0]);
+await q.evaluate(()=>{DB.apps.push({rec:'R00001',id:'SARP-VAV-0001',name:'Pilot Person',status:'REG',district:'VAV',ds:'Vavuniya',gn:'x',history:[],minLog:[],docs:{}});save();});
+const d1=await q.context().newPage();await d1.goto(DEMO);await d1.waitForTimeout(200);const demoN=await d1.evaluate(()=>DB.apps.length);const leak=await d1.evaluate(()=>DB.apps.some(a=>a.name==='Pilot Person'));
+ok('S-26','Pilot','Demo (/demo/) keeps its 31 sample records and never sees pilot records',demoN===31&&!leak&&(await d1.title())==='SARP YED Demo',demoN);
+await q.selectOption('#roleSel','MG');await q.click('[data-nav="backup"]');await q.fill('#bkPw','pw-123');const [bk]=await Promise.all([q.waitForEvent('download'),q.click('#bkDl')]);const bf=OUT+'pilot_backup.json';await bk.saveAs(bf);
+await q.selectOption('#roleSel','AD');await q.click('[data-nav="backup"]');await q.fill('#clrTxt','CLEAR');await q.click('#clrGo');await q.click('#keyBtn');await q.waitForTimeout(800);const cleared=await q.evaluate(()=>DB.apps.length);
+await q.setInputFiles('#bkUp',bf);await q.fill('#bkUpPw','pw-123');await q.click('#bkRestore');await q.waitForTimeout(400);await q.click('#mok');await q.waitForTimeout(200);
+ok('S-27','Pilot','Password-protected backup, clear all data and restore work',cleared===0&&(await q.evaluate(()=>DB.apps.length))===1&&/"kind":"sarp-yed-system-backup-encrypted"/.test(require('fs').readFileSync(bf,'utf8')),cleared);}
+let r=await p.goto(DEMO);
 for(const [id,path,title] of [['S-02','demo/sarp-yed-demo.html','SARP YED Demo'],['S-03','capture-form/SARP_YED_Data_Capture.html','SARP YED: Applicant Data Capture (v3)']]){const q=await newPage();const rr=await q.goto(BASE+path);ok(id,'Site',`Old address still works: /${path}`,rr.status()===200&&(await q.title())===title,rr.status());await q.context().close();}
 const nf=await p.request.get(BASE+'nope.html');ok('S-04','Site','Unknown address returns 404 (no accidental files)',nf.status()===404,nf.status());
 const roles={FO:true,ST:true,MG:true,AD:true,FL:false,RV:false,SL:false,GO:false,PMU:false};let bad=[];
@@ -35,7 +47,7 @@ ok('S-16','End to end','Imported record shows capture reference, GND number with
 ok('S-17','Quality','No JavaScript errors in the whole session',p.errs.length===0,p.errs.slice(0,3).join(';'));
 ok('S-18','Quality','No requests to outside websites (works offline, nothing leaks)',p.ext.length===0,p.ext.slice(0,3).join(','));
 // ---- mobile
-const m=await newPage({width:390,height:844});await m.goto(BASE);await m.selectOption('#roleSel','FO');await m.click('[data-nav="capture"]');await m.waitForTimeout(800);
+const m=await newPage({width:390,height:844});await m.goto(DEMO);await m.selectOption('#roleSel','FO');await m.click('[data-nav="capture"]');await m.waitForTimeout(800);
 const mo=await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);const mf=m.frame({url:/SARP_YED_Data_Capture/});const mfo=mf?await mf.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1):false;
 ok('S-19','Mobile','Phone width (390 px): demo and embedded form fit without sideways scrolling',mo&&mfo,`demo ${mo} form ${mfo}`);await m.screenshot({path:OUT+'mobile_capture.png'});
 // ---- sizes

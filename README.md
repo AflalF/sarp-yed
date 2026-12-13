@@ -6,8 +6,10 @@ This repository contains no applicant data. Never commit capture backups or Exce
 
 ## Online
 
-- Main page (the system demo; the data capture form is in its menu): https://aflalf.github.io/sarp-yed/
-- Demo: https://aflalf.github.io/sarp-yed/demo/sarp-yed-demo.html
+- Main page: the **pilot** (no sample data; asks for the user's name; records stay in that browser only; daily backup under Backup and export): https://sarp-yed.vercel.app/ and https://aflalf.github.io/sarp-yed/
+- Demo with 31 fictional applicants, for presentations (separate browser storage, never mixes with the pilot): https://sarp-yed.vercel.app/demo/sarp-yed-demo.html
+
+The pilot has no server, database or logins: anyone with the link can choose any role, and each browser holds its own records. Use one computer for data entry and back up daily until the shared database (PostgreSQL, hosted in Sri Lanka) and logins are built.
 - Capture form: https://aflalf.github.io/sarp-yed/capture-form/SARP_YED_Data_Capture.html (for showing the form; use the downloaded file for real data)
 
 ## What is here
