@@ -6,7 +6,7 @@ This repository contains no applicant data. Never commit capture backups or Exce
 
 ## Online
 
-- Main page: the **live system** on the SARP YED database (Supabase, Singapore region): https://sarp-yed.vercel.app. Everyone signs in with their own account; the System Administrator gives each account a role (and a district for Field Officers and Government Officials) under **Users**. What each person can see and change is enforced by the database itself (row-level security and triggers), not by the browser.
+- Main page: the **live system** on the SARP YED database (Supabase, Singapore region): https://indo-lanka.net (also https://sarp-yed.vercel.app). Everyone signs in with their own account; the System Administrator gives each account a role (and a district for Field Officers and Government Officials) under **Users**. What each person can see and change is enforced by the database itself (row-level security and triggers), not by the browser.
 - Demo with 31 fictional applicants, for presentations (separate browser storage, never touches the database): https://sarp-yed.vercel.app/demo/sarp-yed-demo.html
 
 ### Live database
