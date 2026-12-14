@@ -502,5 +502,82 @@
   "name": "Official GND numbers loaded",
   "result": "OPEN",
   "detail": "0 of 1,608 GNDs have a number; data needed"
+ },
+ {
+  "id": "MR-01",
+  "area": "Multiple roles (live database)",
+  "name": "Admin gives one person Field Officer + Senior Team + Ministry; they start as Senior Team",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-02",
+  "area": "Multiple roles (live database)",
+  "name": "Switches to Field Officer (Vavuniya)",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-03",
+  "area": "Multiple roles (live database)",
+  "name": "As Field Officer: registers, but cannot verify (rules of the active role apply)",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-04",
+  "area": "Multiple roles (live database)",
+  "name": "Switches to Senior Team and verifies",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-05",
+  "area": "Multiple roles (live database)",
+  "name": "As Ministry: sees only verified records and cannot register",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-06",
+  "area": "Multiple roles (live database)",
+  "name": "Cannot switch to a role they were not given",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-07",
+  "area": "Multiple roles (live database)",
+  "name": "Cannot add roles to themselves",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-08",
+  "area": "Multiple roles (live database)",
+  "name": "Each switch is in the audit log",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-09",
+  "area": "Multiple roles (live database)",
+  "name": "Each action is stamped with the role in use at the time",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-10",
+  "area": "Multiple roles (live database)",
+  "name": "Removing roles keeps the person on a remaining role",
+  "result": "PASS",
+  "detail": "Run on the live database as signed-in users; rolled back"
+ },
+ {
+  "id": "MR-11",
+  "area": "Multiple roles (live database)",
+  "name": "Users screen on the live site: new user created with Field Officer + Senior Team (district required), Ministry added later; own roles locked",
+  "result": "PASS",
+  "detail": "Test account qa.multirole@example.com to be deleted"
  }
 ]
