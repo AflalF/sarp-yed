@@ -47,18 +47,19 @@ Deno.serve(async (req) => {
 
   if (b.action === "create") {
     const email = String(b.email || "").trim().toLowerCase(), full_name = String(b.full_name || "").trim().replace(/\s+/g, " ");
-    const role = String(b.role || ""), district = b.district_scope ? String(b.district_scope) : null;
+    const roles = [...new Set((Array.isArray(b.roles) ? b.roles : b.role ? [b.role] : []).map(String))], district = b.district_scope ? String(b.district_scope) : null;
+    const needsDistrict = roles.some((r) => ["FO", "GO"].includes(r));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "Enter a valid email address" });
     if (full_name.length < 3) return reply(400, { error: "Enter the person's full name" });
-    if (!ROLES.includes(role)) return reply(400, { error: "Choose a role" });
+    if (!roles.length || !roles.every((r) => ROLES.includes(r))) return reply(400, { error: "Choose at least one role" });
     if (district && !DISTRICTS.includes(district)) return reply(400, { error: "Unknown district" });
-    if (["FO", "GO"].includes(role) && !district) return reply(400, { error: "Field Officers and Government Officials need a district" });
+    if (needsDistrict && !district) return reply(400, { error: "Field Officers and Government Officials need a district" });
     const password = tempPassword();
     const { data: cu, error: ce } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name, must_change_password: true } });
     if (ce || !cu?.user) return reply(400, { error: /already/i.test(ce?.message || "") ? "An account with this email already exists" : (ce?.message || "Could not create the account") });
-    const { error: pe } = await admin.from("profiles").upsert({ user_id: cu.user.id, email, full_name, role, district_scope: ["FO", "GO"].includes(role) ? district : null, active: true });
+    const { error: pe } = await admin.from("profiles").upsert({ user_id: cu.user.id, email, full_name, roles, role: null, district_scope: needsDistrict ? district : null, active: true });
     if (pe) { await admin.auth.admin.deleteUser(cu.user.id); return reply(500, { error: "Could not save the profile: " + pe.message }); }
-    await audit(`User created: ${full_name} (${email}), role ${role}${district ? ", " + district : ""}`, email);
+    await audit(`User created: ${full_name} (${email}), roles ${roles.join(", ")}${needsDistrict && district ? ", " + district : ""}`, email);
     return reply(200, { ok: true, user_id: cu.user.id, email, password });
   }
 

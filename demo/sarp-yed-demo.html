@@ -116,6 +116,7 @@ mark{background:#FFE08A;color:#3a2600;border-radius:3px;padding:0 2px}
 .key{width:64px;height:64px;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center;background:var(--green-50);border:2px dashed var(--green);font-size:28px;cursor:pointer}
 @media (max-width:900px){.logos img{height:30px}header.top{flex-wrap:wrap;gap:8px;padding:10px 14px}.brand span{display:none}.top select{flex:1;min-width:0}.spacer{display:none}.hbar{grid-template-columns:150px 1fr 30px}.layout{grid-template-columns:1fr}nav.side{display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav.side .sec{display:none}nav.side button{white-space:nowrap;width:auto}.g4,.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.g2{grid-template-columns:1fr}main{padding:16px}.top .who{display:none}.kv{grid-template-columns:120px 1fr}}
 #syncState[data-state=busy]{opacity:.75}#syncState[data-state=bad]{color:#FFD2C8;font-weight:700}
+.rolepick summary{cursor:pointer;max-width:220px}.rolegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:6px}.rolepick .rolegrid{min-width:360px}#myRole{font:inherit;font-size:12px;color:#1F2A22;border-radius:6px;padding:1px 4px;max-width:180px}
 </style>
 </head>
 <body>
@@ -770,23 +771,36 @@ function cloudLocSave() {
     setSync("ok", "Saved"); toast(`Location master data saved to the database (${data.written} rows written, ${data.removed} removed)`);
   });
 }
+// ---------- switching between a person's roles ----------
+async function switchRole(r) {
+  if (r === role) return;
+  if (syncing) await syncing;
+  setSync("busy", "Switching role…");
+  const { error } = await sb.rpc("set_active_role", { p_role: r });
+  if (error) { setSync("bad", "Role not changed"); toast(error.message); render(); return; }
+  role = r; PROFILE.role = r; USERS = null;
+  if ((r === "FO" || r === "GO") && !PROFILE.district_scope) return authScreen("wait", "This role needs a district. Ask the System Administrator to set it.");
+  await cloudLoad(); ui = newUi(); render(); window.scrollTo(0, 0); toast("Now working as " + ROLES[r].label);
+}
 // ---------- Users (System Administrator) ----------
 let USERS = null;
 function viewUsers() {
   const ro = role !== "AD";
   if (!USERS) { sb.from("profiles").select("*").order("created_at").then(({ data, error }) => { USERS = error ? [] : data; render(); }); return `<h1>Users</h1><p class="sub">Loading…</p>`; }
   const R = Object.entries(ROLES), O = (v, t, s) => `<option value="${esc(v)}" ${s ? "selected" : ""}>${esc(t)}</option>`;
-  const waiting = USERS.filter((u) => !u.active).length;
-  return `<h1>Users</h1><p class="sub">Add each person here: the system gives them a temporary password, which you pass on to them privately; they choose their own password the first time they sign in. People who created their own account on the sign-in page appear below without a role until you give them one and tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
+  const waiting = USERS.filter((u) => !u.active).length, rolesOf = (u) => (u.roles && u.roles.length ? u.roles : u.role ? [u.role] : []);
+  const names = (rs) => rs.length ? rs.map((k) => ROLES[k].label).join(", ") : "No role";
+  const pick = (rs, dis) => `<details class="rolepick"><summary>${esc(names(rs))}</summary><div class="rolegrid">${R.map(([k, r]) => `<label class="small"><input type="checkbox" data-r="${k}" ${rs.includes(k) ? "checked" : ""} ${dis ? "disabled" : ""}> ${esc(r.label)}</label>`).join("")}</div></details>`;
+  return `<h1>Users</h1><p class="sub">Add each person here: the system gives them a temporary password, which you pass on to them privately; they choose their own password the first time they sign in. A person can hold several roles: tick each one; in the header they choose which role they are working in, and every action is checked and recorded under that role. People who created their own account on the sign-in page appear below without a role until you give them one and tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
   ${ro ? "" : `<div class="card"><h2>Add a user</h2><div class="grid g4">
     <div class="field"><label class="req">Full name</label><input id="nuName" maxlength="80"></div>
     <div class="field"><label class="req">Email</label><input id="nuEmail" type="email" maxlength="120"></div>
-    <div class="field"><label class="req">Role</label><select id="nuRole">${O("", "Choose…", true)}${R.map(([k, r]) => O(k, r.label, false)).join("")}</select></div>
     <div class="field"><label>District</label><select id="nuDist">${O("", "All / not needed", true)}${DISTRICTS.map((d) => O(d.code, d.name, false)).join("")}</select><span class="small muted">Required for Field Officers and Government Officials.</span></div></div>
+    <div class="field"><label class="req">Roles (one or more)</label><div class="rolegrid" id="nuRoles">${R.map(([k, r]) => `<label class="small"><input type="checkbox" data-nr="${k}"> ${esc(r.label)}</label>`).join("")}</div></div>
     <div class="row"><button class="btn primary" id="nuGo">Create user</button><span class="small" id="nuMsg"></span></div></div>`}
-  <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>District</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
+  <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Roles</th><th>District</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
   ${USERS.map((u) => `<tr data-uid="${esc(u.user_id)}" ${u.active ? "" : 'style="background:var(--amber-50,#FFF8E6)"'}><td>${ro ? esc(u.full_name) : `<input data-u="full_name" value="${esc(u.full_name)}" style="width:160px">`}</td><td class="small">${esc(u.email)}</td>
-    <td>${ro ? esc(u.role ? ROLES[u.role].label : "—") : `<select data-u="role">${O("", "No role", !u.role)}${R.map(([k, r]) => O(k, r.label, u.role === k)).join("")}</select>`}</td>
+    <td>${ro ? esc(names(rolesOf(u))) : pick(rolesOf(u), u.user_id === (PROFILE && PROFILE.user_id))}${rolesOf(u).length > 1 && u.role ? `<div class="small muted">working as ${esc(ROLES[u.role].label)}</div>` : ""}</td>
     <td>${ro ? esc(u.district_scope ? dist(u.district_scope).name : "All") : `<select data-u="district_scope">${O("", "All / not needed", !u.district_scope)}${DISTRICTS.map((d) => O(d.code, d.name, u.district_scope === d.code)).join("")}</select>`}</td>
     <td>${ro ? (u.active ? "Yes" : "No") : `<input type="checkbox" data-u="active" ${u.active ? "checked" : ""} ${u.user_id === (PROFILE && PROFILE.user_id) ? "disabled" : ""}>`}</td><td class="small">${esc(String(u.created_at).slice(0, 10))}</td>
     ${ro ? "" : `<td style="white-space:nowrap"><button class="btn small" data-usave="${esc(u.user_id)}">Save</button> ${u.user_id === (PROFILE && PROFILE.user_id) ? "" : `<button class="btn small" data-upw="${esc(u.user_id)}" title="Issue a new temporary password">New password</button>`}</td>`}</tr>`).join("") || '<tr><td colspan="7" class="muted">No users yet.</td></tr>'}</table></div></div>`;
@@ -804,8 +818,8 @@ function showTempPassword(title, email, pw) {
 }
 function bindUsers() {
   if ($("#nuGo")) $("#nuGo").onclick = async () => {
-    const v = { action: "create", full_name: $("#nuName").value.trim(), email: $("#nuEmail").value.trim(), role: $("#nuRole").value, district_scope: $("#nuDist").value || null }, m = $("#nuMsg");
-    const bad = v.full_name.length < 3 ? "Enter the full name" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "Enter a valid email" : !v.role ? "Choose a role" : ["FO", "GO"].includes(v.role) && !v.district_scope ? "Choose the district" : "";
+    const v = { action: "create", full_name: $("#nuName").value.trim(), email: $("#nuEmail").value.trim(), roles: [...document.querySelectorAll("[data-nr]:checked")].map((x) => x.dataset.nr), district_scope: $("#nuDist").value || null }, m = $("#nuMsg");
+    const bad = v.full_name.length < 3 ? "Enter the full name" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "Enter a valid email" : !v.roles.length ? "Tick at least one role" : v.roles.some((r) => ["FO", "GO"].includes(r)) && !v.district_scope ? "Choose the district" : "";
     if (bad) { m.textContent = bad; m.className = "small bad"; return; }
     $("#nuGo").disabled = true; m.textContent = "Creating…"; m.className = "small muted";
     try { const r = await userAdmin(v); USERS = null; render(); showTempPassword("User created: " + v.full_name, r.email, r.password); }
@@ -817,11 +831,14 @@ function bindUsers() {
       () => { $("#mok").onclick = async () => { $("#mok").disabled = true; try { const r = await userAdmin({ action: "reset_password", user_id: u.user_id }); closeModal(); showTempPassword("New password for " + (u.full_name || u.email), r.email, r.password); } catch (e) { closeModal(); toast(e.message); } }; });
   }));
   document.querySelectorAll("[data-usave]").forEach((b) => (b.onclick = async () => {
-    const tr = b.closest("tr"), g = (k) => tr.querySelector(`[data-u="${k}"]`), v = { full_name: g("full_name").value.trim(), role: g("role").value || null, district_scope: g("district_scope").value || null, active: g("active").checked };
-    if (v.active && !v.role) return toast("Choose a role before making the user active");
-    if (v.active && ["FO", "GO"].includes(v.role) && !v.district_scope) return toast("Field Officers and Government Officials need a district");
+    const tr = b.closest("tr"), g = (k) => tr.querySelector(`[data-u="${k}"]`), self = b.dataset.usave === (PROFILE && PROFILE.user_id);
+    const v = { full_name: g("full_name").value.trim(), district_scope: g("district_scope").value || null, active: g("active").checked };
+    if (!self) v.roles = [...tr.querySelectorAll("[data-r]:checked")].map((x) => x.dataset.r);
+    const rs = v.roles || (PROFILE.roles || [role]);
+    if (v.active && !rs.length) return toast("Tick at least one role before making the user active");
+    if (v.active && rs.some((r) => ["FO", "GO"].includes(r)) && !v.district_scope) return toast("Field Officers and Government Officials need a district");
     const { error } = await sb.from("profiles").update(v).eq("user_id", b.dataset.usave); if (error) return toast(error.message);
-    log(`User ${v.full_name || ""} updated: ${v.role ? ROLES[v.role].label : "no role"}${v.district_scope ? ", " + dist(v.district_scope).name : ""}, ${v.active ? "active" : "inactive"}`); USERS = null; toast("User saved"); render();
+    USERS = null; toast("User saved"); render();
   }));
 }
 async function boot() {
@@ -960,7 +977,7 @@ const NAV = [
 ];
 function render() {
   const r = me();
-  if (CLOUD) { $("#who").innerHTML = `${esc(r.user)} <a href="#" id="signOut" style="color:inherit;font-size:11px">sign out</a><br><span style="opacity:.8">${esc(r.label)}${r.scope && ["FO", "GO"].includes(role) ? " · " + esc(dist(r.scope).name) : ""} · <span id="syncState" data-state="${SYNC.state}">${esc(SYNC.msg)}</span></span>`; $("#signOut").onclick = async (e) => { e.preventDefault(); if (syncing) await syncing; await sb.auth.signOut(); location.reload(); }; }
+  if (CLOUD) { const mine = (PROFILE && PROFILE.roles && PROFILE.roles.length ? PROFILE.roles : [role]); $("#who").innerHTML = `${esc(r.user)} <a href="#" id="signOut" style="color:inherit;font-size:11px">sign out</a><br><span style="opacity:.8">${mine.length > 1 ? `<select id="myRole" aria-label="Working as" title="Switch role">${mine.map((k) => `<option value="${k}" ${k === role ? "selected" : ""}>${esc(ROLES[k].label)}</option>`).join("")}</select>` : esc(r.label)}${r.scope && ["FO", "GO"].includes(role) ? " · " + esc(dist(r.scope).name) : ""} · <span id="syncState" data-state="${SYNC.state}">${esc(SYNC.msg)}</span></span>`; $("#signOut").onclick = async (e) => { e.preventDefault(); if (syncing) await syncing; await sb.auth.signOut(); location.reload(); }; if ($("#myRole")) $("#myRole").onchange = (e) => switchRole(e.target.value); }
   else $("#who").innerHTML = `${esc(r.user)}${LIVE ? ' <a href="#" id="chgName" style="color:inherit;font-size:11px">change</a>' : ""}<br><span style="opacity:.8">${esc(r.label)}${LIVE ? "" : r.privileged ? " · security key" : " · authenticator app"}</span>`;
   if ($("#chgName")) $("#chgName").onclick = (e) => { e.preventDefault(); askPilotName(true); };
   const vis = visibleApps();
