@@ -1,0 +1,194 @@
+[
+ {
+  "id": "MD-01",
+  "ok": true,
+  "title": "Demo Field Officer still works in one district (Vavuniya)",
+  "info": ""
+ },
+ {
+  "id": "MD-02",
+  "ok": true,
+  "title": "Field Officer with Mannar + Vavuniya sees records of both, nothing else",
+  "info": "MAN,VAV"
+ },
+ {
+  "id": "MD-03",
+  "ok": true,
+  "title": "Registration offers exactly the officer's districts",
+  "info": "MAN,VAV"
+ },
+ {
+  "id": "MD-04",
+  "ok": true,
+  "title": "Registration page names both districts and their combined quota",
+  "info": ""
+ },
+ {
+  "id": "MD-05",
+  "ok": true,
+  "title": "Can edit records in own districts only",
+  "info": "[false,true]"
+ },
+ {
+  "id": "MD-06",
+  "ok": true,
+  "title": "Dashboard: 'Your districts: Mannar, Vavuniya'",
+  "info": ""
+ },
+ {
+  "id": "MD-07",
+  "ok": true,
+  "title": "Field Officer with All districts sees every record and can register in all six",
+  "info": "31/31, 6 districts"
+ },
+ {
+  "id": "MD-08",
+  "ok": true,
+  "title": "Dashboard says All districts",
+  "info": ""
+ },
+ {
+  "id": "MD-09",
+  "ok": true,
+  "title": "Ministry Official limited to Vavuniya sees only verified Vavuniya records",
+  "info": "VAV"
+ },
+ {
+  "id": "MD-10",
+  "ok": true,
+  "title": "Ministry Official with All districts sees verified records across districts",
+  "info": "6 districts"
+ },
+ {
+  "id": "MD-11",
+  "ok": true,
+  "title": "Government Official sees submitted records in their districts only",
+  "info": ""
+ },
+ {
+  "id": "MD-12",
+  "ok": true,
+  "title": "Upload page names the officer's districts",
+  "info": ""
+ },
+ {
+  "id": "MD-13",
+  "ok": true,
+  "title": "Users table shows each person's district access",
+  "info": "All districts | Mannar, Vavuniya"
+ },
+ {
+  "id": "MD-14",
+  "ok": true,
+  "title": "Your own district access is locked (cannot widen it yourself)",
+  "info": "7 locked"
+ },
+ {
+  "id": "MD-15",
+  "ok": true,
+  "title": "Add user: district access starts at All districts",
+  "info": ""
+ },
+ {
+  "id": "MD-16",
+  "ok": true,
+  "title": "Single district: ticking one district clears All",
+  "info": "Puttalam"
+ },
+ {
+  "id": "MD-17",
+  "ok": true,
+  "title": "Multiple districts: several can be ticked",
+  "info": "PUT,KUR"
+ },
+ {
+  "id": "MD-18",
+  "ok": true,
+  "title": "Create user sends the chosen districts",
+  "info": "[\"PUT\",\"KUR\"]"
+ },
+ {
+  "id": "MD-19",
+  "ok": true,
+  "title": "Ticking All districts clears individual districts",
+  "info": ""
+ },
+ {
+  "id": "MD-20",
+  "ok": true,
+  "title": "Create user with All districts sends 'all'",
+  "info": "\"all\""
+ },
+ {
+  "id": "MD-21",
+  "ok": true,
+  "title": "Nothing ticked: user is not created, clear message",
+  "info": "Choose All districts or at least one district"
+ },
+ {
+  "id": "MD-22",
+  "ok": true,
+  "title": "Saving a user changes them to a single district",
+  "info": "{\"full_name\":\"QA Field\",\"active\":true,\"districts\":[\"MAN\"],\"roles\":[\"FO\",\"MIN\"]}"
+ },
+ {
+  "id": "MD-23",
+  "ok": true,
+  "title": "Saving with All districts means no district limit",
+  "info": "{\"full_name\":\"QA Field\",\"active\":true,\"districts\":null,\"roles\":[\"FO\",\"MIN\"]}"
+ },
+ {
+  "id": "MD-24",
+  "ok": true,
+  "title": "Saving your own row never sends roles or districts",
+  "info": ""
+ },
+ {
+  "id": "MD-25",
+  "ok": true,
+  "title": "No JavaScript errors (district checks)",
+  "info": ""
+ },
+ {
+  "id": "VC-01",
+  "ok": true,
+  "title": "Registration: Vegetable cultivation is in the Business category list, with all other categories",
+  "info": "13 categories"
+ },
+ {
+  "id": "VC-02",
+  "ok": true,
+  "title": "Session setup cannot remove Vegetable cultivation",
+  "info": "Vegetable cultivation is a standard category and is always offered"
+ },
+ {
+  "id": "VC-03",
+  "ok": true,
+  "title": "Even a session list saved earlier without it still offers Vegetable cultivation",
+  "info": ""
+ },
+ {
+  "id": "VC-04",
+  "ok": true,
+  "title": "Edit applicant details: Vegetable cultivation is in the list",
+  "info": "SARP-VAV-0002"
+ },
+ {
+  "id": "VC-05",
+  "ok": true,
+  "title": "An existing record can be changed to Vegetable cultivation and saved",
+  "info": "Vegetable cultivation"
+ },
+ {
+  "id": "VC-06",
+  "ok": true,
+  "title": "Editing a Vegetable cultivation record shows it selected",
+  "info": ""
+ },
+ {
+  "id": "VC-07",
+  "ok": true,
+  "title": "No JavaScript errors (category checks)",
+  "info": ""
+ }
+]

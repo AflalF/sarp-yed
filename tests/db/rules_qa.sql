@@ -1,4 +1,5 @@
 -- SARP YED database rules QA. Runs every check as real signed-in roles (row-level security + triggers)
+-- (counts only the QA records it creates, so it also works once real applicants exist)
 -- and then raises an exception on purpose, so EVERYTHING it created is rolled back: no data is left behind.
 -- The report is the text of that final exception.
 do $qa$
@@ -23,13 +24,13 @@ begin
     (u_mg,'qa-mg@qa.invalid','{"full_name":"QA Manager"}','authenticated','authenticated');
   n:=n+1; select count(*) into v_cnt from public.profiles where user_id in (u_fo,u_new) and role is null and active = false;
   rep := rep || format(E'DB-%s %s New sign-up gets a profile with no role and no access\n', n, case when v_cnt=2 then 'PASS' else 'FAIL' end); if v_cnt<>2 then f:=f+1; end if;
-  update public.profiles set role='FO', district_scope='VAV', active=true where user_id=u_fo;
-  update public.profiles set role='FO', district_scope='MAN', active=true where user_id=u_fo2;
-  update public.profiles set role='ST', active=true where user_id=u_st;
-  update public.profiles set role='MIN', active=true where user_id=u_min;
-  update public.profiles set role='AD', active=true where user_id=u_ad;
-  update public.profiles set role='FL', active=true where user_id=u_fl;
-  update public.profiles set role='MG', active=true where user_id=u_mg;
+  update public.profiles set roles='{FO}', role='FO', districts='{VAV}', active=true where user_id=u_fo;
+  update public.profiles set roles='{FO}', role='FO', districts='{MAN}', active=true where user_id=u_fo2;
+  update public.profiles set roles='{ST}', role='ST', active=true where user_id=u_st;
+  update public.profiles set roles='{MIN}', role='MIN', active=true where user_id=u_min;
+  update public.profiles set roles='{AD}', role='AD', active=true where user_id=u_ad;
+  update public.profiles set roles='{FL}', role='FL', active=true where user_id=u_fl;
+  update public.profiles set roles='{MG}', role='MG', active=true where user_id=u_mg;
 
   -- helper: act as a user
   -- (set_config with is_local=true lasts until the end of this transaction)
@@ -93,7 +94,7 @@ begin
   rep := rep || format(E'DB-%s %s Field Officer cannot change settings or the location master data\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
 
   -- 12 FO cannot change own role
-  n:=n+1; begin update public.profiles set role='AD' where user_id=u_fo; get diagnostics v_cnt = row_count; ok := v_cnt = 0; exception when others then ok := true; end;
+  n:=n+1; begin update public.profiles set roles='{AD}', role='AD' where user_id=u_fo; get diagnostics v_cnt = row_count; ok := v_cnt = 0; exception when others then ok := true; end;
   rep := rep || format(E'DB-%s %s Field Officer cannot give themselves another role\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
 
   -- 13 internal functions not callable
@@ -102,13 +103,13 @@ begin
 
   -- 14 the other Field Officer (Mannar) cannot see the Vavuniya record
   perform set_config('request.jwt.claims', json_build_object('sub',u_fo2,'role','authenticated')::text, true);
-  n:=n+1; select count(*) into v_cnt from public.applicants; ok := v_cnt = 0;
+  n:=n+1; select count(*) into v_cnt from public.applicants where name like 'QA %'; ok := v_cnt = 0;
   update public.applicants set data = data || '{"name":"hijack"}' where rec = v_rec; get diagnostics procedure_dummy = row_count; ok := ok and procedure_dummy = 0;
   rep := rep || format(E'DB-%s %s Field Officer in another district cannot see or change the record\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
 
   -- Senior Team
   perform set_config('request.jwt.claims', json_build_object('sub',u_st,'role','authenticated')::text, true);
-  n:=n+1; select count(*) into v_cnt from public.applicants; ok := v_cnt = 2;
+  n:=n+1; select count(*) into v_cnt from public.applicants where name like 'QA %'; ok := v_cnt = 2;
   rep := rep || format(E'DB-%s %s Senior Team sees records in all districts (%s)\n', n, case when ok then 'PASS' else 'FAIL' end, v_cnt); if not ok then f:=f+1; end if;
 
   -- 16 duplicate NIC across districts -> eligibility review, no ID
@@ -130,7 +131,7 @@ begin
 
   -- Ministry
   perform set_config('request.jwt.claims', json_build_object('sub',u_min,'role','authenticated')::text, true);
-  n:=n+1; select count(*) into v_cnt from public.applicants; ok := v_cnt = 1;
+  n:=n+1; select count(*) into v_cnt from public.applicants where name like 'QA %'; ok := v_cnt = 1;
   rep := rep || format(E'DB-%s %s Ministry sees only Senior-Team-verified records (%s)\n', n, case when ok then 'PASS' else 'FAIL' end, v_cnt); if not ok then f:=f+1; end if;
   n:=n+1; begin select (data->>'_rv')::int into v_rv from public.applicants where rec=v_rec;
     update public.applicants set data = data || jsonb_build_object('status','SCR','_rv',v_rv) where rec = v_rec returning status into v_txt; ok := v_txt = 'SCR';
@@ -165,7 +166,7 @@ begin
   rep := rep || format(E'DB-%s %s System Administrator can change settings\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
   n:=n+1; begin update public.profiles set active=false where user_id=u_ad; ok:=false; exception when others then ok := sqlerrm like '%own role%'; end;
   rep := rep || format(E'DB-%s %s System Administrator cannot remove their own access\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
-  n:=n+1; update public.profiles set role='ST', active=true where user_id=u_new; get diagnostics v_cnt = row_count; ok := v_cnt = 1;
+  n:=n+1; update public.profiles set roles='{ST}', role='ST', active=true where user_id=u_new; get diagnostics v_cnt = row_count; ok := v_cnt = 1;
   rep := rep || format(E'DB-%s %s System Administrator activates another user\n', n, case when ok then 'PASS' else 'FAIL' end); if not ok then f:=f+1; end if;
   n:=n+1; begin v_txt := public.replace_location(array['Vavuniya'], (select jsonb_agg(jsonb_build_array(district,ds,gnd_name,coalesce(gnd_no,''),sarp_code)) from public.location_master where district='Vavuniya'), '{}'::jsonb)::text; ok := v_txt like '%"removed": 0%';
   exception when others then ok:=false; v_txt:=sqlerrm; end;

@@ -268,7 +268,7 @@ const STAGES = ["Registered", "Senior Team Verified", "Screened", "Physically Ve
 const STAGE_OPTS = [["pre:DRF", "Draft"], ["pre:ELR", "Eligibility review"], ...STAGES.map((l, i) => [String(i + 1), `${i + 1}. ${l}`]), ["hold", "On Hold"], ["rej", "Rejected"], ["wdn", "Withdrawn"]];
 const CLOSED = ["INE", "NSL", "REJ", "SRJ", "WDN"];
 // applicant details can be edited by data-entry roles until the application goes to SARP
-function canEdit(a) { return !!a && ["FO", "ST", "MG"].includes(role) && !CLOSED.includes(a.status) && !["AFS", "SUB", "USR", "SAP", "SRJ"].includes(a.status) && (role !== "FO" || a.district === ROLES.FO.scope); }
+function canEdit(a) { return !!a && ["FO", "ST", "MG"].includes(role) && !CLOSED.includes(a.status) && !["AFS", "SUB", "USR", "SAP", "SRJ"].includes(a.status) && (role !== "FO" || inScope(a.district)); }
 const EDIT_KEYS = { regDate: "Registration date", regLoc: "Registration location", district: "District", ds: "DS division", gn: "GND name", gnNo: "GND number", sarpCode: "SARP code", asc: "Agrarian Service Centre", name: "Full name", nic: "NIC", dob: "Date of birth", gender: "Gender", lang: "Language", edu: "Education", mobile: "Mobile", whatsapp: "WhatsApp", email: "Email", address: "Address", business: "Proposed agribusiness", category: "Business category", type: "Type of business", bizReg: "Business registered", bizRegNo: "Registration number", bizRegAuth: "Registering authority", landOwn: "Land ownership", landExtent: "Land extent", experience: "Experience", finPlan: "Financial plan", resExText: "Existing resources (description)", resRqText: "Required resources (description)", resEx: "Existing resources", resRq: "Required resources", consent: "Data-use consent" };
 const MIN_STEPS = { SCR: ["Screening", "Screened", "Screening approved"], PHV: ["Physical visit", "Physically Verified", "Physical visit completed"], CFP: ["Clearance for proposal", "Cleared for Proposal", "Cleared for Proposal (Indo-Lanka may begin project development)"] };
 function stageOf(code) {
@@ -320,6 +320,15 @@ function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10
 function stageCls(st) { const n = st.n; return n === 11 ? "sok" : n === -1 ? "s02" : n === -2 ? "s05" : n === -3 ? "sx" : n === 0 ? (st.key === "pre:ELR" ? "s02" : "sx") : n <= 2 ? "s01" : n <= 5 ? "s03" : n <= 8 ? "s04" : "s02"; }
 function statusPill(code, detail) { const st = stageOf(code); return `<span class="pill ${stageCls(st)}" title="${esc(STATUS[code][0])}">${esc(st.label)}</span>${detail && st.detail ? `<div class="small muted">${esc(st.detail)}</div>` : ""}`; }
 function dist(code) { return DISTRICTS.find((d) => d.code === code); }
+// District access: null = all districts. In the live system it comes from the user's profile (one, several or all districts);
+// in the demo the Field Officer and Government Official work in their demo district.
+function myDists() {
+  if (typeof CLOUD !== "undefined" && CLOUD && PROFILE) return PROFILE.districts && PROFILE.districts.length ? PROFILE.districts.slice() : null;
+  return ["FO", "GO"].includes(role) && ROLES[role].scope ? [ROLES[role].scope] : null;
+}
+function inScope(d) { const s = myDists(); return !s || s.includes(d); }
+function scopeCodes() { return myDists() || DISTRICTS.map((x) => x.code); }
+function scopeName(list) { const s = list === undefined ? myDists() : list; return !s ? "All districts" : s.map((c) => (dist(c) || { name: c }).name).join(", "); }
 function ageFrom(dob, at = new Date()) { const b = new Date(dob); let a = at.getFullYear() - b.getFullYear(); const m = at.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && at.getDate() < b.getDate())) a--; return a; }
 // NIC: new format YYYYDDDNNNNC (12 digits); old format YYDDDNNNNV
 function parseNIC(nic) {
@@ -691,8 +700,6 @@ async function cloudBoot(cfg) {
   if (session.user.user_metadata && session.user.user_metadata.must_change_password) return newPasswordScreen();
   if (pe || !prof || !prof.active || !prof.role) return authScreen("wait");
   role = prof.role; Object.values(ROLES).forEach((r) => (r.user = prof.full_name || prof.email));
-  if (prof.district_scope) { ROLES.FO.scope = prof.district_scope; ROLES.GO.scope = prof.district_scope; }
-  if ((role === "FO" || role === "GO") && !prof.district_scope) return authScreen("wait", "Your role needs a district. Ask the System Administrator to set it.");
   await cloudLoad();
   $("#roleSel").hidden = true; $("#modeBadge").textContent = "LIVE · SARP YED DATABASE"; document.title = "SARP YED Management System";
   ui = newUi(); render();
@@ -779,7 +786,6 @@ async function switchRole(r) {
   const { error } = await sb.rpc("set_active_role", { p_role: r });
   if (error) { setSync("bad", "Role not changed"); toast(error.message); render(); return; }
   role = r; PROFILE.role = r; USERS = null;
-  if ((r === "FO" || r === "GO") && !PROFILE.district_scope) return authScreen("wait", "This role needs a district. Ask the System Administrator to set it.");
   await cloudLoad(); ui = newUi(); render(); window.scrollTo(0, 0); toast("Now working as " + ROLES[r].label);
 }
 // ---------- Users (System Administrator) ----------
@@ -790,18 +796,19 @@ function viewUsers() {
   const R = Object.entries(ROLES), O = (v, t, s) => `<option value="${esc(v)}" ${s ? "selected" : ""}>${esc(t)}</option>`;
   const waiting = USERS.filter((u) => !u.active).length, rolesOf = (u) => (u.roles && u.roles.length ? u.roles : u.role ? [u.role] : []);
   const names = (rs) => rs.length ? rs.map((k) => ROLES[k].label).join(", ") : "No role";
+  const dpick = (ds, id, dis) => `<details class="rolepick distpick"${id ? ` id="${id}"` : ""}><summary>${esc(scopeName(ds))}</summary><div class="rolegrid"><label class="small" style="grid-column:1 / -1"><input type="checkbox" data-dall ${ds ? "" : "checked"} ${dis ? "disabled" : ""}> <b>All districts</b></label>${DISTRICTS.map((d) => `<label class="small"><input type="checkbox" data-d="${d.code}" ${ds && ds.includes(d.code) ? "checked" : ""} ${dis ? "disabled" : ""}> ${esc(d.name)}</label>`).join("")}</div></details>`;
   const pick = (rs, dis) => `<details class="rolepick"><summary>${esc(names(rs))}</summary><div class="rolegrid">${R.map(([k, r]) => `<label class="small"><input type="checkbox" data-r="${k}" ${rs.includes(k) ? "checked" : ""} ${dis ? "disabled" : ""}> ${esc(r.label)}</label>`).join("")}</div></details>`;
   return `<h1>Users</h1><p class="sub">Add each person here: the system gives them a temporary password, which you pass on to them privately; they choose their own password the first time they sign in. A person can hold several roles: tick each one; in the header they choose which role they are working in, and every action is checked and recorded under that role. People who created their own account on the sign-in page appear below without a role until you give them one and tick Active. Freelancers' full names must match the names in Settings → People. ${waiting ? `<b>${waiting} waiting for access.</b>` : ""}</p>
   ${ro ? "" : `<div class="card"><h2>Add a user</h2><div class="grid g4">
     <div class="field"><label class="req">Full name</label><input id="nuName" maxlength="80"></div>
     <div class="field"><label class="req">Email</label><input id="nuEmail" type="email" maxlength="120"></div>
-    <div class="field"><label>District</label><select id="nuDist">${O("", "All / not needed", true)}${DISTRICTS.map((d) => O(d.code, d.name, false)).join("")}</select><span class="small muted">Required for Field Officers and Government Officials.</span></div></div>
+    <div class="field"><label class="req">District access</label>${dpick(null, "nuDist")}<span class="small muted">All districts, one district, or several. Limits what Field Officers, Government Officials and Ministry Officials see.</span></div></div>
     <div class="field"><label class="req">Roles (one or more)</label><div class="rolegrid" id="nuRoles">${R.map(([k, r]) => `<label class="small"><input type="checkbox" data-nr="${k}"> ${esc(r.label)}</label>`).join("")}</div></div>
     <div class="row"><button class="btn primary" id="nuGo">Create user</button><span class="small" id="nuMsg"></span></div></div>`}
-  <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Roles</th><th>District</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
+  <div class="card"><div style="overflow-x:auto"><table><tr><th>Name</th><th>Email</th><th>Roles</th><th>District access</th><th>Active</th><th>Created</th>${ro ? "" : "<th></th>"}</tr>
   ${USERS.map((u) => `<tr data-uid="${esc(u.user_id)}" ${u.active ? "" : 'style="background:var(--amber-50,#FFF8E6)"'}><td>${ro ? esc(u.full_name) : `<input data-u="full_name" value="${esc(u.full_name)}" style="width:160px">`}</td><td class="small">${esc(u.email)}</td>
     <td>${ro ? esc(names(rolesOf(u))) : pick(rolesOf(u), u.user_id === (PROFILE && PROFILE.user_id))}${rolesOf(u).length > 1 && u.role ? `<div class="small muted">working as ${esc(ROLES[u.role].label)}</div>` : ""}</td>
-    <td>${ro ? esc(u.district_scope ? dist(u.district_scope).name : "All") : `<select data-u="district_scope">${O("", "All / not needed", !u.district_scope)}${DISTRICTS.map((d) => O(d.code, d.name, u.district_scope === d.code)).join("")}</select>`}</td>
+    <td>${ro ? esc(scopeName(u.districts && u.districts.length ? u.districts : null)) : dpick(u.districts && u.districts.length ? u.districts : null, "", u.user_id === (PROFILE && PROFILE.user_id))}</td>
     <td>${ro ? (u.active ? "Yes" : "No") : `<input type="checkbox" data-u="active" ${u.active ? "checked" : ""} ${u.user_id === (PROFILE && PROFILE.user_id) ? "disabled" : ""}>`}</td><td class="small">${esc(String(u.created_at).slice(0, 10))}</td>
     ${ro ? "" : `<td style="white-space:nowrap"><button class="btn small" data-usave="${esc(u.user_id)}">Save</button> ${u.user_id === (PROFILE && PROFILE.user_id) ? "" : `<button class="btn small" data-upw="${esc(u.user_id)}" title="Issue a new temporary password">New password</button>`}</td>`}</tr>`).join("") || '<tr><td colspan="7" class="muted">No users yet.</td></tr>'}</table></div></div>`;
 }
@@ -816,10 +823,25 @@ function showTempPassword(title, email, pw) {
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="tpCopy">Copy details</button><button class="btn primary" data-close>Done</button></div>`,
   () => { $("#tpCopy").onclick = () => { navigator.clipboard.writeText("SARP YED Management System\n" + location.origin + "\nEmail: " + email + "\nTemporary password: " + pw + "\nYou will choose your own password when you first sign in.").then(() => toast("Copied"), () => toast("Copy not allowed here; select the text instead")); }; });
 }
+// District access picker: "All districts" or one or more districts. Returns null (all), an array, or [] when nothing is ticked.
+function readDists(box) {
+  if (box.querySelector("[data-dall]").checked) return null;
+  return [...box.querySelectorAll("[data-d]:checked")].map((x) => x.dataset.d);
+}
+function bindDistPicks() {
+  document.querySelectorAll(".distpick").forEach((box) => {
+    const all = box.querySelector("[data-dall]"), ds = [...box.querySelectorAll("[data-d]")];
+    const sum = () => { const v = readDists(box); box.querySelector("summary").textContent = v && !v.length ? "Choose districts" : scopeName(v); };
+    all.onchange = () => { if (all.checked) ds.forEach((x) => (x.checked = false)); sum(); };
+    ds.forEach((x) => (x.onchange = () => { if (x.checked) all.checked = false; sum(); }));
+  });
+}
 function bindUsers() {
+  bindDistPicks();
   if ($("#nuGo")) $("#nuGo").onclick = async () => {
-    const v = { action: "create", full_name: $("#nuName").value.trim(), email: $("#nuEmail").value.trim(), roles: [...document.querySelectorAll("[data-nr]:checked")].map((x) => x.dataset.nr), district_scope: $("#nuDist").value || null }, m = $("#nuMsg");
-    const bad = v.full_name.length < 3 ? "Enter the full name" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "Enter a valid email" : !v.roles.length ? "Tick at least one role" : v.roles.some((r) => ["FO", "GO"].includes(r)) && !v.district_scope ? "Choose the district" : "";
+    const v = { action: "create", full_name: $("#nuName").value.trim(), email: $("#nuEmail").value.trim(), roles: [...document.querySelectorAll("[data-nr]:checked")].map((x) => x.dataset.nr), districts: readDists($("#nuDist")) }, m = $("#nuMsg");
+    const bad = v.full_name.length < 3 ? "Enter the full name" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "Enter a valid email" : !v.roles.length ? "Tick at least one role" : v.districts && !v.districts.length ? "Choose All districts or at least one district" : "";
+    if (!v.districts) v.districts = "all";
     if (bad) { m.textContent = bad; m.className = "small bad"; return; }
     $("#nuGo").disabled = true; m.textContent = "Creating…"; m.className = "small muted";
     try { const r = await userAdmin(v); USERS = null; render(); showTempPassword("User created: " + v.full_name, r.email, r.password); }
@@ -832,11 +854,11 @@ function bindUsers() {
   }));
   document.querySelectorAll("[data-usave]").forEach((b) => (b.onclick = async () => {
     const tr = b.closest("tr"), g = (k) => tr.querySelector(`[data-u="${k}"]`), self = b.dataset.usave === (PROFILE && PROFILE.user_id);
-    const v = { full_name: g("full_name").value.trim(), district_scope: g("district_scope").value || null, active: g("active").checked };
+    const v = { full_name: g("full_name").value.trim(), active: g("active").checked };
+    if (!self) { v.districts = readDists(tr.querySelector(".distpick")); if (v.districts && !v.districts.length) return toast("Choose All districts or at least one district"); }
     if (!self) v.roles = [...tr.querySelectorAll("[data-r]:checked")].map((x) => x.dataset.r);
     const rs = v.roles || (PROFILE.roles || [role]);
     if (v.active && !rs.length) return toast("Tick at least one role before making the user active");
-    if (v.active && rs.some((r) => ["FO", "GO"].includes(r)) && !v.district_scope) return toast("Field Officers and Government Officials need a district");
     const { error } = await sb.from("profiles").update(v).eq("user_id", b.dataset.usave); if (error) return toast(error.message);
     USERS = null; toast("User saved"); render();
   }));
@@ -859,11 +881,11 @@ function setStatus(a, to, note) { a.history.push({ time: nowStr(), status: to, u
 function byId(ref) { return DB.apps.find((a) => a.id === ref || a.rec === ref); }
 function visibleApps() {
   return DB.apps.filter((a) => {
-    if (role === "FO") return a.district === ROLES.FO.scope;
+    if (role === "FO") return inScope(a.district);
     if (role === "FL") return a.assignment && a.assignment.freelancer === ROLES.FL.user && (!["AFS", "SUB", "USR", "SAP", "SRJ"].includes(a.status) || true);
-    if (role === "GO") return a.district === ROLES.GO.scope && ["SUB", "USR", "SAP", "SRJ"].includes(a.status);
+    if (role === "GO") return inScope(a.district) && ["SUB", "USR", "SAP", "SRJ"].includes(a.status);
     if (role === "PMU") return ["AFS", "SUB", "USR", "SAP", "SRJ"].includes(a.status) || a.status === "RFC" && a.version > 1;
-    if (role === "MIN") return !!a.stv; // only Senior Team Verified applicants are released to the Ministry
+    if (role === "MIN") return !!a.stv && inScope(a.district); // only Senior Team Verified applicants are released to the Ministry
     if (role === "AD") return false;
     return true;
   });
@@ -977,7 +999,7 @@ const NAV = [
 ];
 function render() {
   const r = me();
-  if (CLOUD) { const mine = (PROFILE && PROFILE.roles && PROFILE.roles.length ? PROFILE.roles : [role]); $("#who").innerHTML = `${esc(r.user)} <a href="#" id="signOut" style="color:inherit;font-size:11px">sign out</a><br><span style="opacity:.8">${mine.length > 1 ? `<select id="myRole" aria-label="Working as" title="Switch role">${mine.map((k) => `<option value="${k}" ${k === role ? "selected" : ""}>${esc(ROLES[k].label)}</option>`).join("")}</select>` : esc(r.label)}${r.scope && ["FO", "GO"].includes(role) ? " · " + esc(dist(r.scope).name) : ""} · <span id="syncState" data-state="${SYNC.state}">${esc(SYNC.msg)}</span></span>`; $("#signOut").onclick = async (e) => { e.preventDefault(); if (syncing) await syncing; await sb.auth.signOut(); location.reload(); }; if ($("#myRole")) $("#myRole").onchange = (e) => switchRole(e.target.value); }
+  if (CLOUD) { const mine = (PROFILE && PROFILE.roles && PROFILE.roles.length ? PROFILE.roles : [role]); $("#who").innerHTML = `${esc(r.user)} <a href="#" id="signOut" style="color:inherit;font-size:11px">sign out</a><br><span style="opacity:.8">${mine.length > 1 ? `<select id="myRole" aria-label="Working as" title="Switch role">${mine.map((k) => `<option value="${k}" ${k === role ? "selected" : ""}>${esc(ROLES[k].label)}</option>`).join("")}</select>` : esc(r.label)}${["FO", "GO", "MIN"].includes(role) && myDists() ? " · " + esc(scopeName()) : ""} · <span id="syncState" data-state="${SYNC.state}">${esc(SYNC.msg)}</span></span>`; $("#signOut").onclick = async (e) => { e.preventDefault(); if (syncing) await syncing; await sb.auth.signOut(); location.reload(); }; if ($("#myRole")) $("#myRole").onchange = (e) => switchRole(e.target.value); }
   else $("#who").innerHTML = `${esc(r.user)}${LIVE ? ' <a href="#" id="chgName" style="color:inherit;font-size:11px">change</a>' : ""}<br><span style="opacity:.8">${esc(r.label)}${LIVE ? "" : r.privileged ? " · security key" : " · authenticator app"}</span>`;
   if ($("#chgName")) $("#chgName").onclick = (e) => { e.preventDefault(); askPilotName(true); };
   const vis = visibleApps();
@@ -1069,7 +1091,7 @@ function viewDashboard() {
   const quota = DISTRICTS.map((d) => { const n = DB.apps.filter((a) => a.district === d.code && !CLOSED.includes(a.status) && a.status !== "DRF").length; return [d, n]; });
   const wl = FREELANCERS.map((f) => { const mine = DB.apps.filter((a) => a.assignment && a.assignment.freelancer === f); const open = mine.filter((a) => ["ASG", "PIP", "RFC", "FNF"].includes(a.status)); return [f, open.length, open.filter((a) => a.assignment.target < today()).length, mine.length]; });
   const totalGrant = DB.apps.filter((a) => ["PMA", "AFS", "SUB", "USR", "SAP"].includes(a.status) && a.fin).reduce((s, a) => s + finCalc(a.fin, DB.cfg).G, 0);
-  return `<h1>Dashboard</h1><p class="sub">${role === "FO" ? `Your district: ${esc(dist(me().scope).name)}. ` : role === "FL" ? "Your assigned applicants. " : role === "GO" ? "Submitted applications in your scope. " : role === "MIN" ? "Senior Team Verified applicants released to the Ministry. " : ""}Programme target: 1,600 beneficiaries · up to LKR 900,000 grant each · ${CLOUD ? (role === "AD" ? "The System Administrator manages users, settings and master data and does not see applicant records." : `${DB.apps.length} applicant(s) in your scope.`) : LIVE ? `${DB.apps.length} applicant(s) recorded in this browser.` : `this demo holds ${DB.apps.length} sample records.`}</p>
+  return `<h1>Dashboard</h1><p class="sub">${role === "FO" ? `Your district${(myDists() || []).length === 1 ? "" : "s"}: ${esc(scopeName())}. ` : role === "FL" ? "Your assigned applicants. " : role === "GO" ? "Submitted applications in your scope. " : role === "MIN" ? "Senior Team Verified applicants released to the Ministry. " : ""}Programme target: 1,600 beneficiaries · up to LKR 900,000 grant each · ${CLOUD ? (role === "AD" ? "The System Administrator manages users, settings and master data and does not see applicant records." : `${DB.apps.length} applicant(s) in your scope.`) : LIVE ? `${DB.apps.length} applicant(s) recorded in this browser.` : `this demo holds ${DB.apps.length} sample records.`}</p>
   <div class="grid g6">${k.map(([l, v]) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${esc(l)}</div></div>`).join("")}</div>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h2>Pipeline by status</h2><p class="small muted" style="margin-top:-6px">One continuous status: Registered → Senior Team Verified → Screened → Physically Verified → Cleared for Proposal → Project Assigned → Financials Finalised → Report Done → Report Approved → Submitted → Approved.</p>${rows.map(([key, label, n]) => `<div class="hbar"><span>${pillFor(key)}</span><div class="bar"><span style="width:${n / max * 100}%"></span></div><span class="num">${n}</span></div>`).join("") || '<p class="muted">Nothing in your scope yet.</p>'}</div>
@@ -1254,6 +1276,8 @@ function viewDocs(a) {
   <p class="small muted">G1 registration complete · G2 interview decision · G3 submit for verification · G4 release to management (all Verified). Uploads are virus-scanned (simulated) and versioned.</p></div>`;
 }
 // Session setup: same fields and rules as the offline capture form's Session setup
+// Business categories offered at registration and when editing: the session's list, always with Vegetable cultivation first.
+function regCats(S) { const c = (S && S.categories) || CATEGORIES; return ["Vegetable cultivation", ...c.filter((x) => x !== "Vegetable cultivation")]; }
 function sess() { if (!DB.session) DB.session = { capturedBy: ROLES.FO.user, device: "", venue: "", target: 85, district: "", ds: "", categories: CATEGORIES.slice(), saved: false }; return DB.session; }
 function viewSession() {
   const S = sess(), d = dist(S.district), cats = ui.sessCats || S.categories, done = DB.apps.filter((a) => a.device && a.device === S.device && String(a.createdAt || "").startsWith(today())).length;
@@ -1266,7 +1290,7 @@ function viewSession() {
     <div class="field"><label>Target number of applicants</label><input id="sTarget" type="number" min="1" max="2000" value="${esc(S.target)}"></div>
     <div class="field"><label>Youth age band: from</label><input value="${DB.cfg.ageMin}" readonly title="Programme rule, set in Settings"></div>
     <div class="field"><label>Youth age band: to</label><input value="${DB.cfg.ageMax}" readonly title="Programme rule, set in Settings"><span class="small muted">Programme rule, set by the Administrator in Settings</span></div>
-    <div class="field"><label>Session district (optional)</label><select id="sDist">${O("", "None")}${(role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code)).map((c) => O(c, dist(c).name, S.district === c)).join("")}</select></div>
+    <div class="field"><label>Session district (optional)</label><select id="sDist">${O("", "None")}${(role === "FO" ? scopeCodes() : DISTRICTS.map((x) => x.code)).map((c) => O(c, dist(c).name, S.district === c)).join("")}</select></div>
     <div class="field"><label>Session DS division (optional)</label><select id="sDS" ${d ? "" : "disabled"}>${O("", d ? "None" : "Choose district first")}${d ? d.ds.map((x) => O(x, x, S.ds === x)).join("") : ""}</select><span class="small muted">New entries start with this district and DS division; it can still be changed per applicant.</span></div>
   </div>
   <div class="field" style="margin-top:6px"><label>Business categories shown in the form</label>
@@ -1280,7 +1304,7 @@ function bindSession() {
   const keepInputs = () => ({ capturedBy: $("#sCapturer").value, device: $("#sDevice").value, venue: $("#sVenue").value, target: $("#sTarget").value });
   $("#sDist").onchange = () => { const d = dist($("#sDist").value); $("#sDS").innerHTML = `<option value="">${d ? "None" : "Choose district first"}</option>` + (d ? d.ds.map((x) => `<option>${esc(x)}</option>`).join("") : ""); $("#sDS").disabled = !d; };
   const cats = () => (ui.sessCats || S.categories).slice();
-  $("#sCatDel").onclick = () => { const v = $("#sCatSel").value, c = cats(); if (c.length <= 1) return toast("Keep at least one category"); ui.sessCats = c.filter((x) => x !== v); const k = keepInputs(); render(); Object.entries({ sCapturer: k.capturedBy, sDevice: k.device, sVenue: k.venue, sTarget: k.target }).forEach(([id, v]) => ($("#" + id).value = v)); };
+  $("#sCatDel").onclick = () => { const v = $("#sCatSel").value, c = cats(); if (v === "Vegetable cultivation") return toast("Vegetable cultivation is a standard category and is always offered"); if (c.length <= 1) return toast("Keep at least one category"); ui.sessCats = c.filter((x) => x !== v); const k = keepInputs(); render(); Object.entries({ sCapturer: k.capturedBy, sDevice: k.device, sVenue: k.venue, sTarget: k.target }).forEach(([id, v]) => ($("#" + id).value = v)); };
   $("#sCatAdd").onclick = () => { const v = $("#sCatNew").value.trim().replace(/\s+/g, " "), c = cats(); if (!v) return toast("Type the new category name"); if (c.some((x) => x.toLowerCase() === v.toLowerCase())) return toast("That category is already on the list"); ui.sessCats = c.concat(v); const k = keepInputs(); render(); Object.entries({ sCapturer: k.capturedBy, sDevice: k.device, sVenue: k.venue, sTarget: k.target }).forEach(([id, x]) => ($("#" + id).value = x)); };
   $("#sCatReset").onclick = () => { ui.sessCats = CATEGORIES.slice(); render(); };
   $("#sSave").onclick = () => {
@@ -1293,17 +1317,17 @@ function bindSession() {
   };
 }
 function viewRegister(ed) {
-  const d = dist(ROLES.FO.scope), O = (v, t) => `<option value="${esc(v)}">${esc(t ?? v)}</option>`;
+  const d = dist(scopeCodes()[0]), O = (v, t) => `<option value="${esc(v)}">${esc(t ?? v)}</option>`;
   const S = ed ? Object.assign({}, sess(), { saved: true, district: ed.district, ds: ed.ds }) : sess();
   if (ed) return viewEdit(ed, S, O);
-  return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${role === "FO" ? esc(d.name) : "all districts"}. Fields marked * are required; the rest can be completed later.${LIVE ? "" : " Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review."}</p>
+  return `<h1>New registration</h1>${viewSession()}<p class="sub">SOP-01, Stage 01.1 · Section 1 (v1.3 form). Your scope: ${role === "FO" ? esc(scopeName()) : "all districts"}. Fields marked * are required; the rest can be completed later.${LIVE ? "" : " Try a NIC that already exists, or a birth year outside 18–35, to see the eligibility review."}</p>
   <form id="regForm" class="card" novalidate ${S.saved ? "" : 'style="opacity:.55;pointer-events:none" aria-disabled="true"'}>
   <h3>Registration details</h3><div class="grid g3">
     <div class="field"><label class="req">Registration date</label><input name="regDate" type="date" value="${esc(ui.lastReg.date || today())}" max="${today()}"><span class="small muted">The actual date the applicant registered (not the system date)</span></div>
     <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"><option value=""></option>${dsOptions(ui.lastReg.loc || S.ds || "", "")}</select><span class="small muted">Where the registration took place</span></div>
   </div>
   <h3>Location</h3><p class="small muted" style="margin:-4px 0 8px">District → DS division → GND name. The GND number and SARP code fill in from the master data; the SARP code cannot be changed.</p>
-  ${locFieldsHtml({ district: S.district, ds: S.ds }, role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code))}
+  ${locFieldsHtml({ district: S.district, ds: S.ds }, role === "FO" ? scopeCodes() : DISTRICTS.map((x) => x.code))}
   <div class="grid g3"><div class="field"><label>Agrarian Service Centre</label><input name="asc" maxlength="80"></div></div>
   <h3>Personal details</h3><div class="grid g3">
     <div class="field"><label class="req">Full name (as on NIC)</label><input name="name" maxlength="150"></div>
@@ -1320,7 +1344,7 @@ function viewRegister(ed) {
   </div>
   <h3>Business and land</h3><div class="grid g3">
     <div class="field"><label class="req">Proposed agribusiness</label><input name="business" maxlength="200"></div>
-    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${S.categories.map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
+    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${regCats(S).map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
     <div class="field" id="catOtherW" hidden><label class="req">Business category (type)</label><input name="catOther" maxlength="80"></div>
     <div class="field"><label class="req">Type of business</label><select name="type">${O("", "")}${O("Start-up")}${O("Scale-up")}</select></div>
     <div class="field"><label>Business registered?</label><select name="bizReg">${O("", "")}${O("Yes")}${O("No")}</select></div>
@@ -1347,10 +1371,10 @@ function viewRegister(ed) {
     <label class="row small"><input type="checkbox" name="consent"> Data-use consent: the applicant signed the form (version 1.0) and it is uploaded <b>(required)</b></label>
     <label class="row small" style="margin-top:6px"><input type="checkbox" name="nicDoc"> NIC copy uploaded (front and back)</label>
     <p class="small muted" style="margin:8px 0 0">The Indo-Lanka consultancy consent question is temporarily removed (SOP-01 changes, Point 03). The paper data-use consent stays required.</p></div>
-  <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">Complete registration</button>${LIVE ? "" : '<button class="btn" type="button" data-fill="1">Fill sample data</button>'}<span class="small muted">District quota: ${DB.apps.filter((a) => a.district === ROLES.FO.scope && !CLOSED.includes(a.status) && a.status !== "DRF").length} / ${d.quota}</span></div></form>`;
+  <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">Complete registration</button>${LIVE ? "" : '<button class="btn" type="button" data-fill="1">Fill sample data</button>'}${role === "FO" ? `<span class="small muted">Quota (${esc(scopeName())}): ${DB.apps.filter((a) => scopeCodes().includes(a.district) && !CLOSED.includes(a.status) && a.status !== "DRF").length} / ${scopeCodes().reduce((t, c) => t + (dist(c).quota || 0), 0)}</span>` : ""}</div></form>`;
 }
 function viewEdit(ed, S, O) {
-  const d = dist(ed.district) || dist(ROLES.FO.scope);
+  const d = dist(ed.district) || dist(scopeCodes()[0]);
   return `<h1>Edit applicant details</h1><p class="sub">${esc(ed.id || ed.rec)} · ${esc(ed.name)} · ${esc(STATUS[ed.status][0])}. Fields marked * are required${ed.status === "DRF" ? " before the registration can be completed" : ""}.</p>
   <form id="regForm" class="card" novalidate data-edit="${esc(ed.id || ed.rec)}">
   <h3>Registration details</h3><div class="grid g3">
@@ -1358,7 +1382,7 @@ function viewEdit(ed, S, O) {
     <div class="field"><label class="req">Registration location (DS division)</label><select name="regLoc"><option value=""></option>${dsOptions(ui.lastReg.loc || S.ds || "", "")}</select><span class="small muted">Where the registration took place</span></div>
   </div>
   <h3>Location</h3><p class="small muted" style="margin:-4px 0 8px">District → DS division → GND name. The GND number and SARP code fill in from the master data; the SARP code cannot be changed.</p>
-  ${locFieldsHtml({ district: ed.district, ds: ed.ds, sarpCode: (resolveLocation(ed) || [])[4] || "", gnNo: ed.gnNo }, ed.id ? [ed.district] : role === "FO" ? [ROLES.FO.scope] : DISTRICTS.map((x) => x.code))}${ed.id ? '<p class="small muted" style="margin:-4px 0 8px">The district cannot change after the beneficiary ID is issued.</p>' : ""}${!resolveLocation(ed) && ed.gn ? `<div class="note small">Location typed at capture: ${esc([ed.ds, ed.gn].filter(Boolean).join(" · "))}. Choose it from the master data.</div>` : ""}
+  ${locFieldsHtml({ district: ed.district, ds: ed.ds, sarpCode: (resolveLocation(ed) || [])[4] || "", gnNo: ed.gnNo }, ed.id ? [ed.district] : role === "FO" ? scopeCodes() : DISTRICTS.map((x) => x.code))}${ed.id ? '<p class="small muted" style="margin:-4px 0 8px">The district cannot change after the beneficiary ID is issued.</p>' : ""}${!resolveLocation(ed) && ed.gn ? `<div class="note small">Location typed at capture: ${esc([ed.ds, ed.gn].filter(Boolean).join(" · "))}. Choose it from the master data.</div>` : ""}
   <div class="grid g3"><div class="field"><label>Agrarian Service Centre</label><input name="asc" maxlength="80"></div></div>
   <h3>Personal details</h3><div class="grid g3">
     <div class="field"><label class="req">Full name (as on NIC)</label><input name="name" maxlength="150"></div>
@@ -1375,7 +1399,7 @@ function viewEdit(ed, S, O) {
   </div>
   <h3>Business and land</h3><div class="grid g3">
     <div class="field"><label class="req">Proposed agribusiness</label><input name="business" maxlength="200"></div>
-    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${S.categories.map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
+    <div class="field"><label class="req">Business category</label><select name="category">${O("", "")}${regCats(S).map((c) => O(c)).join("")}${O("__other__", "Other (type)")}</select></div>
     <div class="field" id="catOtherW" hidden><label class="req">Business category (type)</label><input name="catOther" maxlength="80"></div>
     <div class="field"><label class="req">Type of business</label><select name="type">${O("", "")}${O("Start-up")}${O("Scale-up")}</select></div>
     <div class="field"><label>Business registered?</label><select name="bizReg">${O("", "")}${O("Yes")}${O("No")}</select></div>
@@ -1413,7 +1437,7 @@ function viewCapture() {
 }
 function viewImport() {
   const last = (DB.imports || [])[0], tpl = (/\/demo\/[^/]*$/.test(location.pathname) ? "../" : "") + "templates/SARP_YED_Applicant_Upload_Template.xlsx";
-  return `<h1>Upload collected data</h1><p class="sub">Load applicants collected outside the system (for example the data collection from 18 November): the Excel upload template, the Excel export of the offline data capture form, or its backup file (plain or password-protected). Every row is checked (NIC, duplicates, age, district, location) and shown before anything is saved. Records arrive as Drafts: open each one, check and correct it with <b>Edit applicant details</b>, then <b>Complete registration</b>.${role === "FO" ? ` As a Field Officer you can upload only applicants from ${esc(dist(ROLES.FO.scope).name)}.` : ""}</p>
+  return `<h1>Upload collected data</h1><p class="sub">Load applicants collected outside the system (for example the data collection from 18 November): the Excel upload template, the Excel export of the offline data capture form, or its backup file (plain or password-protected). Every row is checked (NIC, duplicates, age, district, location) and shown before anything is saved. Records arrive as Drafts: open each one, check and correct it with <b>Edit applicant details</b>, then <b>Complete registration</b>.${role === "FO" ? ` ${myDists() ? `As a Field Officer you can upload only applicants from ${esc(scopeName())}.` : "Your Field Officer access covers all districts."}` : ""}</p>
   <div class="card"><h2>1 · Get the Excel template</h2><p class="small">One row per applicant on the <b>Applicants</b> sheet. Columns marked * are required. Optional resource rows go on the two resource sheets, linked by NIC number. The <b>Locations</b> sheet lists every District, DS division, GND name and SARP code; copy names from there exactly.</p><a class="btn" href="${tpl}" download>Download Excel template</a></div>
   <div class="card"><h2>2 · Upload the file</h2><div class="row"><label class="btn primary">Choose file<input type="file" id="impFile" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><span class="small muted">Excel (.xlsx) template or capture export, or capture backup (.json)</span></div><div id="impPreview"></div></div>
   ${last ? `<div class="card"><h2>Last upload</h2><p class="small">${esc(last.time)} by ${esc(last.user)} · file ${esc(last.file)} · ${last.created} created (${last.draft} Draft, ${last.elr} eligibility review) · ${last.skipped} skipped</p></div>` : ""}`;
@@ -1805,7 +1829,7 @@ function openEditRegistration(a) {
   modal(`<h2>${a.status === "ELR" ? "Correct data and re-check" : "Complete registration"}</h2><div class="grid g2">
     <div class="field"><label class="req">Full name</label><input id="e1" value="${esc(a.name)}"></div><div class="field"><label class="req">NIC</label><input id="e2" value="${esc(a.nic)}"></div>
     <div class="field"><label class="req">Date of birth</label><input id="e3" type="date" value="${esc(a.dob)}"></div><div class="field"><label>Mobile</label><input id="e4" value="${esc(a.mobile)}"></div></div>
-    <h3>Location</h3>${validateLocation(a).length ? `<div class="note small" style="margin-bottom:8px">${esc(validateLocation(a).join("; "))}. Choose the location from the master data.</div>` : ""}<div id="eLoc">${locFieldsHtml({ district: a.district, ds: a.ds, sarpCode: (resolveLocation(a) || [])[4] || "", gnNo: a.gnNo }, role === "FO" ? [...new Set([ROLES.FO.scope, a.district].filter((c) => dist(c)))] : DISTRICTS.map((x) => x.code))}</div>
+    <h3>Location</h3>${validateLocation(a).length ? `<div class="note small" style="margin-bottom:8px">${esc(validateLocation(a).join("; "))}. Choose the location from the master data.</div>` : ""}<div id="eLoc">${locFieldsHtml({ district: a.district, ds: a.ds, sarpCode: (resolveLocation(a) || [])[4] || "", gnNo: a.gnNo }, role === "FO" ? [...new Set([...scopeCodes(), a.district].filter((c) => dist(c)))] : DISTRICTS.map((x) => x.code))}</div>
     ${a.eligibility.length ? checkList(a.eligibility.map((e) => ({ ok: false, t: e }))) : ""}<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mok">Run checks and save</button></div>`,
     () => { bindLoc($("#eLoc [data-loc]")); $("#mok").onclick = () => {
       if (!$("#e1").value.trim()) return toast("Full name is required");
@@ -2042,7 +2066,7 @@ function saveEdit(ed, a, o) {
 }
 function bindRegister(form) {
   const F = (n) => form.elements.namedItem(n), show = (id, on) => { document.getElementById(id).hidden = !on; };
-  const d = dist(ROLES.FO.scope);
+  const d = dist(F("district") && F("district").value) || dist(scopeCodes()[0]);
   const loc = bindLoc(form.querySelector("[data-loc]"));
   const tog = () => { show("catOtherW", F("category").value === "__other__"); show("bizRegW", F("bizReg").value === "Yes"); show("bizAuthW", F("bizReg").value === "Yes"); };
   const num = (n) => { const v = String(F(n).value || "").replace(/,/g, "").trim(); return v === "" ? null : Number(v); };
@@ -2196,7 +2220,7 @@ async function previewImport(data, file) {
     if (!a.district) outcome = ["skip", `District "${c.district}" is not a programme district`];
     else if (!a.consent) outcome = ["skip", "No data-use consent recorded"];
     else if (!parseNIC(nic)) outcome = ["skip", "NIC not valid"];
-    else if (role === "FO" && a.district !== ROLES.FO.scope) outcome = ["skip", `Outside your district (${dist(a.district).name})`];
+    else if (role === "FO" && !inScope(a.district)) outcome = ["skip", `Outside your district${(myDists() || []).length > 1 ? "s" : ""} (${dist(a.district).name})`];
     else if (inSystem.has(nic) || seen.has(nic)) outcome = ["skip", seen.has(nic) ? "NIC appears twice in this file" : "NIC already in the system (duplicate)"];
     else {
       const fails = eligibility(a, DB.apps), gaps = [["name", "name"], ["dob", "date of birth"], ["gender", "gender"], ["mobile", "mobile"], ["address", "address"], ["business", "agribusiness"], ["category", "category"], ["type", "type of business"], ["regDate", "registration date"]].filter(([k]) => !a[k]).map(([, t]) => t);

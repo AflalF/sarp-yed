@@ -343,7 +343,7 @@ function fillGN(keep) {
 function gnNoLock() { const r = gnByCode(F("gn").value); F("sarpCode").value = r ? r[4] : ""; F("gnNumber").readOnly = !!(r && r[2]); F("gnNumber").classList.toggle("ro", !!(r && r[2])); if (r && r[2]) F("gnNumber").value = r[2]; else if (!r || F("gnNumber").dataset.auto === "1") F("gnNumber").value = ""; F("gnNumber").dataset.auto = r && r[2] ? "1" : ""; $("#gnNoHint").textContent = !r ? "" : r[2] ? "From the master data" : "Not on the master data yet: type it if known"; }
 function toggleGnOther() { $("#gnNumWrap").classList.toggle("hide", !F("gn").value); }
 function toggleOthers() { $$("select[data-other]").forEach((sel) => $(`[data-otherwrap="${sel.dataset.other}"]`).classList.toggle("hide", sel.value !== OTHER)); }
-function fillCats() { const v = F("category").value; F("category").innerHTML = opt("", "") + S.cats.filter((c) => c.toLowerCase() !== "other").map((c) => opt(c, c, c === v)).join("") + opt(OTHER, "Other (type)", v === OTHER); }
+function fillCats() { const v = F("category").value; F("category").innerHTML = opt("", "") + ["Vegetable cultivation", ...S.cats.filter((c) => c.toLowerCase() !== "other" && c !== "Vegetable cultivation")].map((c) => opt(c, c, c === v)).join("") + opt(OTHER, "Other (type)", v === OTHER); }
 
 // ---------- resource tables ----------
 // Predefined resource items (searchable list) with a default unit; "Other (specify)" for anything else.
@@ -387,7 +387,7 @@ function sDSFill(dsv) { const d = $("#sDist").value, l = d ? dsList(d) : []; $("
 function sCatFill(sel) { $("#sCatSel").innerHTML = setupCats.map((c) => opt(c, c, c === sel)).join(""); $("#sCatHint").textContent = `${setupCats.length} categories, plus Other (type) in the form. Changes apply when you click Save setup.`; }
 $("#sDist").onchange = () => sDSFill("");
 $("#sCatAdd").onclick = () => { const v = clean($("#sCatNew").value); if (!v) return toast("Type the new category name first"); if (setupCats.some((c) => c.toLowerCase() === v.toLowerCase())) return toast("That category is already in the list"); setupCats.push(v); $("#sCatNew").value = ""; sCatFill(v); toast(`Added "${v}". Click Save setup to use it.`); };
-$("#sCatRemove").onclick = () => { const v = $("#sCatSel").value; if (!v) return; if (setupCats.length <= 1) return toast("Keep at least one category"); setupCats = setupCats.filter((c) => c !== v); sCatFill(); toast(`Removed "${v}". Click Save setup to apply.`); };
+$("#sCatRemove").onclick = () => { const v = $("#sCatSel").value; if (!v) return; if (v === "Vegetable cultivation") return toast("Vegetable cultivation is a standard category and is always offered"); if (setupCats.length <= 1) return toast("Keep at least one category"); setupCats = setupCats.filter((c) => c !== v); sCatFill(); toast(`Removed "${v}". Click Save setup to apply.`); };
 $("#sCatReset").onclick = () => { setupCats = [...DEF_CATS]; sCatFill(); toast("Standard 13 categories restored. Click Save setup to apply."); };
 function showSetup() { $("#sCapturer").value = S.capturer; $("#sVenue").value = S.venue; $("#sTarget").value = S.target; $("#sAgeMin").value = S.ageMin; $("#sAgeMax").value = S.ageMax; $("#sDevice").value = S.device; sDistFill(S.sessDistrict || "", S.sessDS || ""); setupCats = [...S.cats]; sCatFill(); gnStatus(); }
 $("#saveSetup").onclick = () => {
